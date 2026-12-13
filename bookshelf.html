@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bookshelf · Sam Hesman</title>
+<meta name="description" content="Books Sam Hesman has read and recommends, and the ones still in the pile.">
+<meta name="theme-color" content="#12161F">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600;700&amp;family=Noto+Serif:ital,wght@0,400;0,600;1,400&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="page">
+<header class="site-header">
+<a class="logo" href="index.html">Sam Hesman<span class="dot">.</span></a>
+<nav class="site-nav" aria-label="Main">
+<a href="about.html">About</a>
+<a href="work.html">Work</a>
+<a href="bookshelf.html" aria-current="page">Bookshelf</a>
+<a href="notes.html">Notes</a>
+<a href="cv.html">CV</a>
+<a href="contact.html">Contact</a>
+</nav>
+<div class="side-toggle" role="group" aria-label="Which side of the site"><span class="on">Academic</span><a href="professional.html">Professional</a></div>
+</header>
+<main id="main">
+<section style="max-width: 1180px; margin: 0 auto; padding: 48px 32px 8px">
+<p style="margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #FF7A59">Bookshelf</p>
+<h1 style="margin: 0; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: clamp(40px, 5vw, 64px); line-height: 1.05">Books I'd lend you (and the ones still in the to-read pile).</h1>
+<p style="margin: 14px 0 0; color: #9AA3B2">Tap a cover to flip it open.</p>
+</section>
+<section data-shelf="recommend" style="max-width: 1180px; margin: 0 auto; padding: 36px 32px 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; margin-bottom: 18px">
+<div><h2 style="margin: 0 0 4px; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 36px">Read and recommend</h2><p style="margin: 0; color: #9AA3B2">Finished, and worth your time.</p></div>
+<button type="button" class="see-all">See all →</button>
+</div>
+<div class="shelf books" data-autoscroll></div>
+</section>
+<section data-shelf="want" style="max-width: 1180px; margin: 0 auto; padding: 36px 32px 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; margin-bottom: 18px">
+<div><h2 style="margin: 0 0 4px; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 36px">Want to read</h2><p style="margin: 0; color: #9AA3B2">The ever-growing pile. Recommendations welcome.</p></div>
+<button type="button" class="see-all">See all →</button>
+</div>
+<div class="shelf books" data-autoscroll></div>
+</section>
+<noscript><p style="max-width:1180px;margin:0 auto;padding:0 32px;color:#9AA3B2">The shelves need JavaScript turned on.</p></noscript>
+</main>
+<footer class="site-footer">
+<div class="wrap">
+<span>© 2026 Sam Hesman</span>
+<span class="foot-links"><a href="contact.html">Contact</a>
+<a href="back-room.html" title="?" class="grk door" aria-label="The back room">Ω</a></span>
+</div>
+</footer>
+</div>
+<script src="data/books.js"></script>
+<script src="js/bookshelf.js"></script>
+<script src="js/site.js"></script>
+</body>
+</html>

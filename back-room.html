@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The back room · Sam Hesman</title>
+<meta name="description" content="Greek flashcards and parsing drills on Romans 12:20.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#26343A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&amp;family=Literata:opsz,wght@7..72,400;7..72,600&amp;family=Gentium+Book+Plus:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#26343A;color:#FBF7F0;font-family:'Literata',Georgia,serif;font-size:17px;line-height:1.55}
+a{color:#FBF7F0}a:hover{color:#fff}
+button,input{font:inherit}
+.grk{font-family:'Gentium Book Plus',serif}
+.wrap{max-width:1100px;margin:0 auto;padding-left:32px;padding-right:32px}
+@media (max-width:560px){.wrap{padding-left:20px;padding-right:20px}}
+:focus-visible{outline:3px solid #E0A526;outline-offset:3px}
+.flipcard{transition:transform .25s}.flipcard:hover{transform:translateY(-3px)}
+.tab{height:46px;padding:0 20px;border-radius:999px;border:2px solid #4A5C63;cursor:pointer;font-weight:600;background:transparent;color:#FBF7F0}
+.tab[aria-selected="true"]{border-color:#FBF7F0;background:#FBF7F0;color:#1E1B18}
+.opt{min-height:52px;padding:10px 16px;border-radius:14px;text-align:left;cursor:pointer;font-size:16px;color:#1E1B18;background:#fff;border:2px solid #D8CDB9}
+.opt.right{background:#CDEBDD;border-color:#2A7F7A}.opt.wrong{background:#F6D3CB;border-color:#C8553D}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<header class="wrap" style="padding-top:22px;padding-bottom:22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px">
+<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+<a href="index.html" style="text-decoration:none;font-size:14px;color:#C9D3D6">← Sam Hesman</a>
+<span style="font-family:'Fraunces',serif;font-weight:800;font-size:26px">The back room</span>
+</div>
+<form id="code-form" style="display:flex;gap:8px;align-items:center">
+<label for="code" style="font-size:14px;color:#C9D3D6">Class code</label>
+<input id="code" autocomplete="off" placeholder="e.g. ROM12" style="width:120px;height:44px;padding:0 12px;border-radius:10px;border:1px solid #4A5C63;background:#1D282D;color:#FBF7F0;font-size:15px">
+<button type="submit" style="height:44px;padding:0 16px;border-radius:10px;border:0;background:#E0A526;color:#1E1B18;font-weight:600;cursor:pointer">Join</button>
+</form>
+</header>
+<p id="code-msg" class="wrap" role="status" style="margin:-8px auto 0;font-size:14px;color:#C9D3D6"></p>
+
+<main>
+<section class="wrap" style="padding-top:16px">
+<h1 style="margin:0;font-family:'Fraunces',serif;font-weight:800;font-size:clamp(34px,6vw,46px);line-height:1.1">Practise on Romans 12:20</h1>
+<p style="margin:10px 0 24px;color:#C9D3D6;max-width:640px">Ten words, four forms, zero burning coals. Students get here from a link, QR code or tap tag in class.</p>
+<div role="tablist" aria-label="Practice mode" style="display:flex;flex-wrap:wrap;gap:8px">
+<button type="button" class="tab" role="tab" id="tab-cards" aria-controls="panel-cards" aria-selected="true">Flashcards</button>
+<button type="button" class="tab" role="tab" id="tab-parse" aria-controls="panel-parse" aria-selected="false">Parsing drill</button>
+</div>
+</section>
+
+<section class="wrap" style="padding-top:24px;padding-bottom:56px">
+<div id="panel-cards" role="tabpanel" aria-labelledby="tab-cards" style="display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start">
+<div style="flex:999 1 460px;min-width:0">
+<button type="button" id="card" class="flipcard" aria-label="Flip card" style="width:100%;min-height:300px;border:0;border-radius:26px;cursor:pointer;padding:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:#E0A526;color:#1E1B18;box-shadow:0 18px 40px rgba(0,0,0,.25)">
+<span id="card-front"><span id="c-g" class="grk" lang="grc" style="display:block;font-size:72px;line-height:1.1"></span><span style="display:block;font-size:14px;color:#5A524A">Tap to flip</span></span>
+<span id="card-back" hidden><span id="c-gloss" style="display:block;font-family:'Fraunces',serif;font-weight:800;font-size:40px;line-height:1.1"></span><span id="c-full" class="grk" lang="grc" style="display:block;font-size:22px"></span><span id="c-note" style="display:block;font-size:15px;color:#3B352F"></span></span>
+</button>
+<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:18px">
+<button type="button" id="again" style="flex:1 1 140px;height:50px;border-radius:14px;border:2px solid #FBF7F0;background:transparent;color:#FBF7F0;font-weight:600;cursor:pointer">Again</button>
+<button type="button" id="known" style="flex:1 1 140px;height:50px;border-radius:14px;border:0;background:#2A7F7A;color:#fff;font-weight:600;cursor:pointer">Got it</button>
+</div>
+</div>
+<div style="flex:1 1 260px;padding:22px;border-radius:20px;background:#1D282D">
+<p style="margin:0;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#C9D3D6">Your deck</p>
+<p style="margin:6px 0 14px;font-family:'Fraunces',serif;font-size:30px;font-weight:800"><span id="known-count">0</span> of <span class="deck-size">10</span> known</p>
+<div style="height:12px;border-radius:6px;background:#3A4A50;overflow:hidden"><div id="bar" style="height:12px;width:0;background:#E0A526;transition:width .3s"></div></div>
+<p style="margin:14px 0 0;font-size:14px;color:#C9D3D6">Card <span id="pos">1</span> of <span class="deck-size">10</span>. Progress stays on this device for now; class leaderboards would need an add-on later.</p>
+<button type="button" id="reset" style="margin-top:12px;background:none;border:0;padding:0;color:#C9D3D6;font-size:14px;text-decoration:underline;cursor:pointer">Start the deck over</button>
+</div>
+</div>
+
+<div id="panel-parse" role="tabpanel" aria-labelledby="tab-parse" hidden>
+<div style="max-width:720px;padding:32px;border-radius:26px;background:#FBF7F0;color:#1E1B18">
+<p style="margin:0;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#5A524A">Question <span id="qnum">1</span> of <span id="qtotal">4</span> · score <span id="score">0</span></p>
+<p id="q-form" class="grk" lang="grc" style="margin:10px 0 4px;font-size:clamp(44px,9vw,60px);line-height:1.1"></p>
+<p style="margin:0 0 22px;color:#3B352F">from <span id="q-lex" class="grk" lang="grc"></span>. Parse it.</p>
+<div id="opts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px"></div>
+<div id="answered" hidden style="margin-top:20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+<p id="verdict" role="status" style="margin:0;font-weight:600"></p>
+<button type="button" id="next" style="height:46px;padding:0 20px;border-radius:12px;border:0;background:#1E1B18;color:#FBF7F0;font-weight:600;cursor:pointer">Next form</button>
+</div>
+</div>
+</div>
+</section>
+
+<section class="wrap" style="padding-bottom:64px">
+<h2 style="margin:0 0 18px;font-family:'Fraunces',serif;font-size:28px">Also in the back room</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px">
+<div style="border-radius:20px;overflow:hidden;background:#1D282D"><div style="height:90px;background:#E0A526;display:flex;align-items:center;padding:0 20px"><span class="grk" style="font-size:30px;color:#1E1B18">𝔓⁴⁶</span></div><div style="padding:16px 20px 20px"><p style="margin:0;font-weight:600">Variant hunt</p><p style="margin:4px 0 0;font-size:14px;color:#C9D3D6">Live class game: weigh manuscript readings and vote on the original. Needs a small sync add-on.</p></div></div>
+<div style="border-radius:20px;overflow:hidden;background:#1D282D"><div style="height:90px;background:#9FD3C7;display:flex;align-items:center;padding:0 20px"><span class="grk" style="font-size:30px;color:#1E1B18">λύω</span></div><div style="padding:16px 20px 20px"><p style="margin:0;font-weight:600">Paradigm quiz</p><p style="margin:4px 0 0;font-size:14px;color:#C9D3D6">Fill in λύω and friends, cell by cell.</p></div></div>
+<div style="border-radius:20px;overflow:hidden;background:#1D282D"><div style="height:90px;background:#F2B8A2;display:flex;align-items:center;padding:0 20px"><span style="font-size:30px;color:#1E1B18">אבג</span></div><div style="padding:16px 20px 20px"><p style="margin:0;font-weight:600">Hebrew alphabet</p><p style="margin:4px 0 0;font-size:14px;color:#C9D3D6">Letters, vowel points and an on-screen keyboard.</p></div></div>
+<div style="border-radius:20px;overflow:hidden;background:#1D282D"><div style="height:90px;background:#D9C6E8;display:flex;align-items:center;padding:0 20px"><span style="font-size:30px;color:#1E1B18">¶</span></div><div style="padding:16px 20px 20px"><p style="margin:0;font-weight:600">Handouts and slides</p><p style="margin:4px 0 0;font-size:14px;color:#C9D3D6">Drop a PDF in a folder and it shows up here.</p></div></div>
+</div>
+</section>
+</main>
+<script src="js/backroom.js"></script>
+</body>
+</html>
