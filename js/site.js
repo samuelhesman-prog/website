@@ -159,37 +159,4 @@
       out.lex.textContent = b.dataset.lex; out.gloss.textContent = b.dataset.gloss; out.parse.textContent = b.dataset.parse;
     });
   }
-
-  /* ---------- Essay footnotes: preview on hover or tap ---------- */
-  var refs = document.querySelectorAll('.essay-body a.footnote-ref');
-  if (refs.length) {
-    var pop = null, popFor = null;
-    var closePop = function () { if (pop) { pop.remove(); pop = null; popFor = null; } };
-    var openPop = function (a) {
-      if (popFor === a) return;
-      closePop();
-      var li = document.getElementById(a.getAttribute('href').slice(1)); if (!li) return;
-      pop = document.createElement('div'); pop.className = 'fn-pop'; pop.setAttribute('role', 'note');
-      pop.innerHTML = li.innerHTML;
-      pop.querySelectorAll('.footnote-back').forEach(function (x) { x.remove(); });
-      document.body.appendChild(pop); popFor = a;
-      var r = a.getBoundingClientRect(), w = pop.offsetWidth;
-      var left = Math.min(Math.max(16, r.left + window.scrollX - w / 2), window.scrollX + document.documentElement.clientWidth - w - 16);
-      pop.style.left = left + 'px'; pop.style.top = (r.bottom + window.scrollY + 8) + 'px';
-    };
-    var hover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
-    refs.forEach(function (a) {
-      if (hover) {
-        a.addEventListener('mouseenter', function () { openPop(a); });
-        a.addEventListener('mouseleave', function () { setTimeout(function () { if (pop && !pop.matches(':hover')) closePop(); }, 150); });
-      } else {
-        a.addEventListener('click', function (e) { if (popFor !== a) { e.preventDefault(); openPop(a); } });
-      }
-      a.addEventListener('focus', function () { openPop(a); });
-      a.addEventListener('blur', function () { setTimeout(function () { if (pop && !pop.contains(document.activeElement)) closePop(); }, 150); });
-    });
-    document.addEventListener('mouseover', function (e) { if (pop && hover && !pop.contains(e.target) && e.target !== popFor && !(popFor && popFor.contains(e.target))) closePop(); });
-    document.addEventListener('click', function (e) { if (pop && !pop.contains(e.target) && !(popFor && popFor.contains(e.target))) closePop(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePop(); });
-  }
 })();
