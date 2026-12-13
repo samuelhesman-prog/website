@@ -14,6 +14,12 @@ window.BOOKS = [
     review: '[Your short review: a few sentences on why it’s worth reading.]' },
   { shelf: 'recommend', title: 'The AGI Chronicles', author: 'Kevin Roose', cover: 'images/books/agi-chronicles.webp', color: 'sky',
     review: '[Your short review: a few sentences on why it’s worth reading.]' },
+  { shelf: 'recommend', title: 'Empire of AI', author: 'Karen Hao', cover: 'images/books/empire-of-ai.webp', color: 'gold',
+    review: 'An excellent overview of OpenAI’s history of operations.' },
+  { shelf: 'recommend', title: 'The Coming Wave', author: 'Mustafa Suleyman with Michael Bhaskar', cover: 'images/books/coming-wave.webp', color: 'mint',
+    review: 'Another important read on AI.' },
+  { shelf: 'recommend', title: 'How to Study the Bible’s Use of the Bible', author: 'Gary Edward Schnittjer and Matthew S. Harmon', cover: 'images/books/bibles-use-of-the-bible.webp', color: 'coral',
+    review: 'Excellent study of how the Bible references itself. Highly recommend for diving into this topic.' },
 
   { shelf: 'want', title: 'Roman Faith and Christian Faith', author: 'Teresa Morgan', cover: 'images/books/roman-faith-christian-faith.webp', color: 'gold' },
   { shelf: 'want', title: 'Redemption Accomplished and Applied', author: 'John Murray', cover: 'images/books/redemption-accomplished.webp', color: 'mint' },
