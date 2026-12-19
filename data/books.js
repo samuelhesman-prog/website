@@ -20,11 +20,12 @@ window.BOOKS = [
     review: 'Another important read on AI.' },
   { shelf: 'recommend', title: 'How to Study the Bible’s Use of the Bible', author: 'Gary Edward Schnittjer and Matthew S. Harmon', cover: 'images/books/bibles-use-of-the-bible.webp', color: 'coral',
     review: 'Excellent study of how the Bible references itself. Highly recommend for diving into this topic.' },
+  { shelf: 'recommend', title: 'The Thinking Machine', author: 'Stephen Witt', cover: 'images/books/thinking-machine.webp', color: 'gold',
+    review: '[Your short review: a few sentences on why it’s worth reading.]' },
 
   { shelf: 'want', title: 'Roman Faith and Christian Faith', author: 'Teresa Morgan', cover: 'images/books/roman-faith-christian-faith.webp', color: 'gold' },
   { shelf: 'want', title: 'Redemption Accomplished and Applied', author: 'John Murray', cover: 'images/books/redemption-accomplished.webp', color: 'mint' },
   { shelf: 'want', title: 'Whatever Became of Sin?', author: 'Karl Menninger', cover: 'images/books/whatever-became-of-sin.webp', color: 'coral' },
   { shelf: 'want', title: 'Biblical Theology', author: 'Andreas Köstenberger', cover: 'images/books/biblical-theology.webp', color: 'sky' },
-  { shelf: 'want', title: 'LDS Theology among Christian Theologies', author: 'Grant Underwood', cover: 'images/books/lds-theology.webp', color: 'gold' },
-  { shelf: 'want', title: 'The Thinking Machine', author: 'Stephen Witt', cover: 'images/books/thinking-machine.webp', color: 'mint' }
+  { shelf: 'want', title: 'LDS Theology among Christian Theologies', author: 'Grant Underwood', cover: 'images/books/lds-theology.webp', color: 'gold' }
 ];
