@@ -36,7 +36,7 @@ function prepare(def, eraId) {
     const s = { def, era, id, earth, model, fly: makeFlight(def.keys), t: 0, group: new THREE.Group() }; s.group.add(earth.group, model.group);
     s.T1 = def.keys.at(-1).t; s.T = s.T1 + def.landing; if (model.clearRadius) earth.setClear(model.clearRadius);
     s.stands = (model.stands ?? [{ id: 'here', name: era.standName ?? 'Stand here', ...(model.stand ?? { x: 0, z: 30, yaw: 0, pitch: 0 }) }]).map(p => ({ ...p, y: p.y ?? earth.groundAt(p.x, p.z) * (model.clearRadius ? 0 : 1) + (p.eye ?? 1.65) }));
-    s.captions = [...def.captions, era.caption]; s.labels = def.labels.map(l => ({ ...l, p: earth.toWorld(l.lon, l.lat, l.h) }));
+    s.captions = [...def.captions, era.caption]; s.labels = def.labels.filter(l => !l.era || l.era === era.id).map(l => ({ ...l, p: earth.toWorld(l.lon, l.lat, l.h) }));
     s.finds = [];
     for (const h of model.hotspots ?? (model.hotspot ? [{ id: 'stele', ...model.hotspot }] : [])) {
       const data = era.finds?.[h.id]; if (!data) continue; const f = { id: h.id, data }; s.finds.push(f);
@@ -69,9 +69,9 @@ function draw(p, life = 0) {
   if (site) {
     site.model.group.visible = near; if (site.model.walk) site.earth.group.visible = !p.inside; if (near) site.model.update(life, camera, !!p.inside); for (const f of site.finds) { f.obj.visible = near; const h = f.obj.userData.halo; h.material.uniforms.t.value = life; h.visible = (mode === 'stand' || mode === 'moving' || mode === 'flight') && p.dist < 200 && within(f); }
     // tight shadows around someone standing, wide ones from the air
-    const small = site.model.clearRadius && site.model.clearRadius < 80, k = clamp((Math.log(Math.max(p.dist, 60)) - Math.log(60)) / Math.log(6)), size = small ? 75 : 95 + 205 * k, c = sun.shadow.camera, st = standing ?? site.stands[0];
-    sun.target.position.set(st.x * (1 - k) * (small ? 0 : 0.85), 0, st.z * (1 - k) * (small ? 0 : 0.85)); sun.position.copy(sunDir).multiplyScalar(900).add(sun.target.position); sun.target.updateMatrixWorld();
-    if (c.right !== size) { Object.assign(c, { left: -size, right: size, top: size, bottom: -size, near: 300, far: 1600 }); c.updateProjectionMatrix(); sun.shadow.normalBias = size / 2400; }
+    const small = site.model.clearRadius && site.model.clearRadius < 80, k = clamp((Math.log(Math.max(p.dist, 60)) - Math.log(60)) / Math.log(6)), wide = site.model.wideShadows && p.dist > 200 ? Math.min(1700, 380 * 1.4 ** Math.max(0, Math.ceil(Math.log(p.dist / 420) / Math.log(1.4)))) : 0, size = small ? 75 : wide || 95 + 205 * k, c = sun.shadow.camera, st = standing ?? site.stands[0];
+    sun.target.position.set(st.x * (1 - k) * (small ? 0 : 0.85), 0, st.z * (1 - k) * (small ? 0 : 0.85)); sun.position.copy(sunDir).multiplyScalar(900 + wide).add(sun.target.position); sun.target.updateMatrixWorld();
+    if (c.right !== size) { Object.assign(c, { left: -size, right: size, top: size, bottom: -size, near: wide ? 100 : 300, far: wide ? 1700 + 2.6 * wide : 1600 }); c.updateProjectionMatrix(); sun.shadow.normalBias = size / 2400; }
     // the sun stands still, so where nothing walks, shadows are redrawn only when the area they cover changes
     const key = near && `${site.id} ${size.toFixed(1)} ${sun.target.position.x.toFixed(1)} ${sun.target.position.z.toFixed(1)}`; if (key && key !== shadowKey) { shadowKey = key; renderer.shadowMap.needsUpdate = true; }
     if (near && site.era.movingShadows && ++tock % 2 === 0) renderer.shadowMap.needsUpdate = true;   // people and animals walk about
@@ -113,7 +113,7 @@ function drawMarkers() {
 const hubView = () => ({ lon: hub.lon, lat: hub.lat, h: 0, dist: hub.dist, heading: 0, pitch: 90 });
 
 // ---------------------------------------------------------------- moving between places
-let playing = false, t = 0, standing = null, look = { yaw: 0, pitch: 0, fov: 60 }, orbit = { heading: 0, pitch: 0, zoom: 1 }, life = 0, glide = null, seq = 0;
+let playing = false, t = 0, standing = null, look = { yaw: 0, pitch: 0, fov: 60 }, orbit = { heading: 0, pitch: 0, zoom: 1 }, high = 0, life = 0, glide = null, seq = 0;
 async function go(def) {
   if (mode !== 'hub') return; const my = ++seq; setMode('leaving'); hub.hover = false; const a = { ...hub }, start = def.keys[0], dl = ((start.lon - a.lon + 540) % 360) - 180, t0 = performance.now(), dur = calm ? 1 : 2200 + Math.abs(dl) * 14;
   let ready = null, err = null; prepare(def).then(s => ready = s, e => err = e);
@@ -130,7 +130,7 @@ function enter(s, at = 0, play = true) {
 }
 function stands(s) {
   const box = $('views'); box.replaceChildren(); const mk = (label, f) => { const b = document.createElement('button'); b.textContent = label; b.onclick = f; box.append(b); return b; };
-  s.buttons = s.stands.map(p => { const b = mk(p.name, () => toStand(p)); b.classList.toggle('has', s.finds.some(f => f.from.includes(p))); return b; }); s.buttons.push(mk('View from above', toAbove));
+  s.buttons = s.stands.map(p => { const b = mk(p.name, () => toStand(p)); b.classList.toggle('has', s.finds.some(f => f.from.includes(p))); return b; }); s.buttons.push(mk('View from above', () => toAbove())); (s.era.overviews ?? []).forEach((v, i) => s.buttons.push(mk(v.name, () => toAbove(i + 1))));
 }
 // ---------------------------------------------------------------- then and today
 function eraButtons() {
@@ -146,13 +146,14 @@ async function switchEra(id) {
   if (!s) return; if (site?.def !== def || glide || !['stand', 'above'].includes(mode)) { b.textContent = was; return; }
   // hold the old picture over the new scene and let it fade: from above, the same ground then changes in place
   const f = $('fade'); draw(mode === 'above' ? abovePose() : herePose(), life); f.width = canvas.width; f.height = canvas.height; f.getContext('2d').drawImage(canvas, 0, 0); f.classList.remove('out'); f.hidden = false;
-  closePanels(); show(s); standing = s.stands[0]; along = standing.s ?? 0; walkUI(); t = s.T; $('about-body').innerHTML = s.era.about; eraButtons(); stands(s); caption(s.T); arrived = life;
+  closePanels(); show(s); if (!s.era.overviews?.[high - 1]) high = 0; standing = s.stands[0]; along = standing.s ?? 0; walkUI(); t = s.T; $('about-body').innerHTML = s.era.about; eraButtons(); stands(s); caption(s.T); arrived = life;
   if (mode === 'stand') Object.assign(look, { yaw: standing.yaw, pitch: standing.pitch, fov: standing.fov ?? 60 });
-  markView(mode === 'above' ? s.stands.length : 0); draw(mode === 'above' ? abovePose() : herePose(), life); s.warm = true;
+  markView(mode === 'above' ? s.stands.length + high : 0); draw(mode === 'above' ? abovePose() : herePose(), life); s.warm = true;
   requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add('out'))); setTimeout(() => { if (f.classList.contains('out')) f.hidden = true; }, calm ? 60 : 1500);
 }
 const markView = i => site.buttons.forEach((b, j) => { b.setAttribute('aria-pressed', i === j); b.hidden = mode === 'flight'; });
-const abovePose = () => { const v = site.fly(site.T1); const zoomFit = 1 + Math.max(0, Math.min(1.1, 1.5 / (W / H) - 1)) * (W / H < 1.3 ? 1 : 0); return viewPose(site.earth, { ...v, heading: v.heading + orbit.heading, pitch: v.pitch + orbit.pitch, dist: v.dist * orbit.zoom * zoomFit }); };
+const abovePose = () => { const v = site.era.overviews?.[high - 1] ?? site.fly(site.T1);   // high: 0 for the end of the flight, 1 and up for a place's own wider views
+  const zoomFit = 1 + Math.max(0, Math.min(1.1, 1.5 / (W / H) - 1)) * (W / H < 1.3 ? 1 : 0); return viewPose(site.earth, { ...v, heading: v.heading + orbit.heading, pitch: v.pitch + orbit.pitch, dist: v.dist * orbit.zoom * zoomFit }); };
 const herePose = () => standPose({ ...standing, yaw: look.yaw, pitch: look.pitch, fov: look.fov });
 function flightPose(x) {
   if (x <= site.T1) { const v = site.fly(x); if (W / H < 1.3) v.dist *= 1 + smooth(site.T1 * 0.8, site.T1, x) * Math.min(1.1, 1.5 / (W / H) - 1); return viewPose(site.earth, v); }
@@ -163,7 +164,7 @@ function setPlaying(p) { playing = p; text('play', p ? 'Pause' : 'Play'); if (si
 function arrive() { standing = site.stands[0]; along = standing.s ?? 0; Object.assign(look, { yaw: standing.yaw, pitch: standing.pitch, fov: standing.fov ?? 60 }); playing = false; arrived = life; setMode('stand'); markView(0); dirty = true; }
 function travel(to, after) { const from = { ...now, pos: now.pos.clone(), quat: now.quat.clone() }, t0 = performance.now(), dur = calm ? 1 : 2600; glide = time => { const u = clamp((time - t0) / dur), e = u * u * u * (u * (u * 6 - 15) + 10); draw(blend(from, to, e), life); if (u === 1) { glide = null; after(); } }; }
 function toStand(p) { if (glide || switching) return; if (site.model.walk) return walkTo(p); standing = p; Object.assign(look, { yaw: p.yaw, pitch: p.pitch, fov: p.fov ?? 60 }); setMode('moving'); travel(herePose(), () => { setMode('stand'); markView(site.stands.indexOf(p)); }); markView(site.stands.indexOf(p)); }
-function toAbove() { if (glide || switching) return; Object.assign(orbit, { heading: 0, pitch: 0, zoom: 1 }); setMode('moving'); if (now.inside) { const top = surfacePose(standing), here = herePose(), up = abovePose(); run(3400, u => cut(u, () => here, v => blend(top, up, v * v * (3 - 2 * v))), () => { setMode('above'); markView(site.stands.length); }); } else travel(abovePose(), () => { setMode('above'); markView(site.stands.length); }); markView(site.stands.length); }
+function toAbove(i = 0) { if (glide || switching) return; high = i; Object.assign(orbit, { heading: 0, pitch: 0, zoom: 1 }); setMode('moving'); if (now.inside) { const top = surfacePose(standing), here = herePose(), up = abovePose(); run(3400, u => cut(u, () => here, v => blend(top, up, v * v * (3 - 2 * v))), () => { setMode('above'); markView(site.stands.length + high); }); } else travel(abovePose(), () => { setMode('above'); markView(site.stands.length + high); }); markView(site.stands.length + high); }
 function home() {
   if (glide || switching || !site) return; closePanels(); setMode('leaving'); const under = now.inside, from = under ? surfacePose(standing) : { ...now, pos: now.pos.clone(), quat: now.quat.clone() }, d = site.def, t0 = performance.now(), dur = calm ? 1 : 4200, d0 = Math.max(from.dist, 150), lon0 = from.dist > 3e4 ? from.lon : d.lon;
   glide = time => {
@@ -211,11 +212,12 @@ function openArtifact(f = site?.finds.find(within)) {
   if (f.data.buttons?.includes('join')) setTimeout(() => { if (mode === 'artifact' && found === f) viewer.join(true); }, calm ? 0 : 1500);
 }
 function closeArtifact() { if (mode !== 'artifact') return; closePanels(); $('obj-title').parentElement.style.opacity = ''; setMode('stand'); viewer.stop(() => { $('artifact').hidden = true; dirty = true; canvas.focus({ preventScroll: true }); }); }
-function insets() { if (!viewer) return; const open = !$('text-panel').hidden || !$('facts-panel').hidden; viewer.setInset(W > 760 ? { l: 0, r: open ? Math.min(490, W * 0.42 + 20) / W : 0, t: 0.02, b: 0.09 } : { l: 0, r: 0, t: 0.12, b: open ? 0.60 : 0.18 }); $('obj-hint').hidden = open; $('obj-title').parentElement.style.opacity = open ? 0 : 1; }
+function insets() { if (!viewer) return; const open = !$('text-panel').hidden || !$('facts-panel').hidden; viewer.setInset(W > 760 ? { l: 0, r: open ? Math.min(490, W * 0.42 + 20) / W : 0, t: 0.02, b: 0.09, ...(!open && found?.data.aside ? { l: found.data.aside } : {}) } : { l: 0, r: 0, t: 0.12, b: open ? 0.60 : 0.18 }); $('obj-hint').hidden = open; $('obj-title').parentElement.style.opacity = open ? 0 : 1; }
 function panel(id, on) { for (const p of ['text-panel', 'facts-panel']) { const v = p === id && on; $(p).hidden = !v; $(p === 'text-panel' ? 'obj-text' : 'obj-facts').setAttribute('aria-pressed', v); } if (id !== 'text-panel' || !on) pick(null); insets(); }
 function closePanels() { $('about').hidden = true; $('about-btn').setAttribute('aria-expanded', false); if (viewer) panel('', false); }
 let picked = null;
 function pick(n, zoom) { picked = n; viewer?.showLine(n, zoom); [...$('lines').querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', i + 1 === n)); }
+const textNote = $('text-note').textContent;
 /** fill the header and panels for one find */
 function describe({ data: d }) {
   $('lines').replaceChildren(); $('facts').replaceChildren(); $('essays').replaceChildren(); $('verse').replaceChildren(); (d.lines ?? []).forEach(([he, en], i) => {
@@ -225,7 +227,7 @@ function describe({ data: d }) {
   // long lines may wrap, but only at the stone's own word dividers
   const nodes = [], tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); while (tw.nextNode()) nodes.push(tw.currentNode);
   for (const x of nodes) x.replaceWith(...x.data.split(/(?<=·)/).flatMap(w => w.endsWith('·') ? [w, document.createElement('wbr')] : [w]));
-  b.append(n, h, e); li.append(b); $('lines').append(li); b.onclick = () => { !$('obj-join').hidden && $('obj-join').getAttribute('aria-pressed') === 'false' && toggleJoin(); pick(picked === i + 1 ? null : i + 1); };
+  b.append(n, h, e); li.append(b); $('lines').append(li); b.onclick = () => { !$('obj-join').hidden && $('obj-join').getAttribute('aria-pressed') === 'false' && toggleJoin(); pick(picked === i + 1 ? null : i + 1, d.zoom); };
   });
   for (const b of ['text', 'house', 'sharp', 'join', 'orig']) $('obj-' + b).hidden = !d.buttons?.includes(b);
   for (const [q, a] of d.facts) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = q; dd.innerHTML = a; $('facts').append(dt, dd); }
@@ -233,7 +235,7 @@ if (matchMedia('(pointer: coarse)').matches) $('obj-hint').textContent = 'Drag t
   for (const x of d.essays) { const li = document.createElement('li'), a = Object.assign(document.createElement('a'), { textContent: x.text, href: x.url, target: '_blank', rel: 'noopener' }), n = Object.assign(document.createElement('span'), { textContent: x.note }); li.append(a, n); $('essays').append(li); }
   const said = verses[d.verse], p = document.createElement('p'), a = Object.assign(document.createElement('a'), { href: esvLink(d.verse), target: '_blank', rel: 'noopener', textContent: said ? `${d.verse} (ESV)` : `Read ${d.verse} in the ESV` }); p.append(a);
   if (said) $('verse').append(Object.assign(document.createElement('blockquote'), { textContent: said })); $('verse').append(p);
-  $('obj-title').textContent = d.title; $('obj-date').textContent = `${d.date} (${d.verse})`; $('obj-meta').textContent = d.meta; $('obj-credit').textContent = $('facts-credit').textContent = d.credit; $('facts-title').textContent = 'About ' + d.short;
+  $('text-title').textContent = d.textTitle ?? 'The inscription'; $('text-note').textContent = d.note ?? textNote; $('obj-title').textContent = d.title; $('obj-date').textContent = `${d.date} (${d.verse})`; $('obj-meta').textContent = d.meta; $('obj-credit').textContent = $('facts-credit').textContent = d.credit; $('facts-title').textContent = 'About ' + d.short;
 }
 if (Object.values(verses).some(Boolean)) { $('esv-notice').textContent = esvNotice; $('esv-notice').hidden = false; }
 const turnOver = v => { $('obj-turn').setAttribute('aria-pressed', v); viewer.turnOver(v); };

@@ -3,4 +3,5 @@ import telDan from './tel-dan/site.js';
 import jericho from './jericho/site.js';
 import lachish from './lachish/site.js';
 import hezekiah from './hezekiah/site.js';
-export default [telDan, jericho, lachish, hezekiah];
+import nineveh from './nineveh/site.js';
+export default [telDan, jericho, lachish, hezekiah, nineveh];
