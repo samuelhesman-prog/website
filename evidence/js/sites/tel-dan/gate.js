@@ -8,6 +8,7 @@
 // clearRadius, including the ground, and blends into the host's terrain at that distance.
 // Seeded PRNG only; update(t) is a pure function of t. No lights, fog or renderer settings here.
 import * as THREE from 'three';
+import { breathe } from '../../earth.js';
 
 // ---------------------------------------------------------------------------------------------
 // Every measurement that may need correcting.
@@ -297,13 +298,14 @@ function makePath(pts) {
 // ---------------------------------------------------------------------------------------------
 // Textures
 // ---------------------------------------------------------------------------------------------
-function field(size, octs, seed) { // repeating value noise, sum of [frequencyX, frequencyY, amplitude], about 0 +- 1
+async function field(size, octs, seed) { // repeating value noise, sum of [frequencyX, frequencyY, amplitude], about 0 +- 1
   const out = new Float32Array(size * size), r = rng(seed);
   for (const [fx, fy, amp] of octs) {
     const lat = new Float32Array(fx * fy); for (let i = 0; i < lat.length; i++) lat[i] = (r() * 2 - 1) * amp;
     const x0 = new Int32Array(size), x1 = new Int32Array(size), tx = new Float32Array(size), row = new Float32Array(fx), a = new Float32Array(size);
     for (let x = 0; x < size; x++) { const p = x * fx / size, i = Math.floor(p), t = p - i; x0[x] = i; x1[x] = (i + 1) % fx; tx[x] = t * t * (3 - 2 * t); }
     for (let y = 0; y < size; y++) {
+      if (y % 64 === 0) await breathe();
       const p = y * fy / size, i = Math.floor(p), t0 = p - i, t = t0 * t0 * (3 - 2 * t0), a0 = i * fx, a1 = ((i + 1) % fy) * fx;
       for (let k = 0; k < fx; k++) row[k] = lat[a0 + k] + (lat[a1 + k] - lat[a0 + k]) * t;
       for (let x = 0, o = y * size; x < size; x++, o++) out[o] += row[x0[x]] + (row[x1[x]] - row[x0[x]]) * tx[x];
@@ -323,9 +325,10 @@ function dataTexture(data, size, srgb) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
-function normalTexture(h, size, strength) {
+async function normalTexture(h, size, strength) {
   const d = new Uint8Array(size * size * 4);
   for (let y = 0, i = 0; y < size; y++) {
+    if (y % 64 === 0) await breathe();
     const up = ((y + 1) % size) * size, dn = ((y + size - 1) % size) * size, ro = y * size;
     for (let x = 0; x < size; x++, i += 4) {
       const nx = (h[ro + (x + size - 1) % size] - h[ro + (x + 1) % size]) * strength, ny = (h[dn + x] - h[up + x]) * strength, l = 127 / Math.sqrt(nx * nx + ny * ny + 1);
@@ -336,32 +339,32 @@ function normalTexture(h, size, strength) {
 }
 // colour(i) fills _rgb (0..1, sRGB-coded); returns the texture and its mean linear value so tints stay true
 const _rgb = [0, 0, 0];
-function colourTexture(size, colour) {
+async function colourTexture(size, colour) {
   const d = new Uint8Array(size * size * 4), sum = [0, 0, 0];
-  for (let i = 0, k = 0; i < size * size; i++, k += 4) { colour(i); for (let c = 0; c < 3; c++) { const v = clamp(_rgb[c]); d[k + c] = v * 255; if (!(i & 15)) sum[c] += Math.pow(v, 2.2); } d[k + 3] = 255; }
+  for (let i = 0, k = 0; i < size * size; i++, k += 4) { if (i % (size * 32) === 0) await breathe(); colour(i); for (let c = 0; c < 3; c++) { const v = clamp(_rgb[c]); d[k + c] = v * 255; if (!(i & 15)) sum[c] += Math.pow(v, 2.2); } d[k + 3] = 255; }
   return { map: dataTexture(d, size, true), mean: sum.map((s) => s / (size * size / 16)) };
 }
 const tint = (mean) => new THREE.Color(1 / mean[0], 1 / mean[1], 1 / mean[2]);
 
-function makeMaterials(uTime) {
+async function makeMaterials(uTime) {
   const M = {}, r = rng(4242);
   { // basalt: fine grain, gas-bubble pits, pale and ochre lichen
-    const n = 1024, h = field(n, [[5, 5, 0.5], [11, 11, 0.4], [27, 27, 0.3], [64, 64, 0.2], [150, 150, 0.14], [400, 400, 0.10]], 1), tone = field(n, [[4, 4, 0.5], [13, 13, 0.3], [90, 90, 0.2], [512, 512, 0.25]], 2);
-    const li = field(n, [[7, 7, 0.55], [19, 19, 0.35], [60, 60, 0.32], [170, 170, 0.24]], 3), pit = new Float32Array(n * n);
-    for (let k = 0; k < 5200; k++) { const a = Math.pow(r(), 3) * 5 + 1.3, dp = r.range(0.3, 0.75); splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.6, 1), r() * 6, (i, d) => { pit[i] = Math.max(pit[i], (1 - d * d) * dp); }); }
+    const n = 1024, h = await field(n, [[5, 5, 0.5], [11, 11, 0.4], [27, 27, 0.3], [64, 64, 0.2], [150, 150, 0.14], [400, 400, 0.10]], 1), tone = await field(n, [[4, 4, 0.5], [13, 13, 0.3], [90, 90, 0.2], [512, 512, 0.25]], 2);
+    const li = await field(n, [[7, 7, 0.55], [19, 19, 0.35], [60, 60, 0.32], [170, 170, 0.24]], 3), pit = new Float32Array(n * n);
+    for (let k = 0; k < 5200; k++) { if (k % 500 === 0) await breathe(); const a = Math.pow(r(), 3) * 5 + 1.3, dp = r.range(0.3, 0.75); splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.6, 1), r() * 6, (i, d) => { pit[i] = Math.max(pit[i], (1 - d * d) * dp); }); }
     for (let i = 0; i < n * n; i++) h[i] -= pit[i] * 0.7;
-    const c = colourTexture(n, (i) => {
+    const c = await colourTexture(n, (i) => {
       const v = 0.60 + tone[i] * 0.13 + h[i] * 0.10 - pit[i] * 0.22, l = smooth(0.46, 0.62, li[i]) * 0.75, y = smooth(0.52, 0.7, -li[i]) * 0.55;
       _rgb[0] = mix(mix(v, 0.90, l), 0.80, y); _rgb[1] = mix(mix(v * 0.985, 0.885, l), 0.64, y); _rgb[2] = mix(mix(v * 0.965, 0.84, l), 0.40, y);
     });
-    M.basalt = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, map: c.map, color: tint(c.mean), normalMap: normalTexture(h, n, 3.2) });
+    M.basalt = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, map: c.map, color: tint(c.mean), normalMap: await normalTexture(h, n, 3.2) });
   }
   { // limestone: deep solution pits, dark crust
-    const n = 512, h = field(n, [[4, 4, 0.5], [9, 9, 0.45], [22, 22, 0.35], [55, 55, 0.3], [140, 140, 0.2]], 5), tone = field(n, [[3, 3, 0.5], [8, 8, 0.4], [30, 30, 0.3], [200, 200, 0.2]], 6), pit = new Float32Array(n * n);
-    for (let k = 0; k < 900; k++) { const a = Math.pow(r(), 2.5) * 11 + 1.5, dp = r.range(0.4, 1); splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.4, 1), r() * 6, (i, d) => { pit[i] = Math.max(pit[i], (1 - d) * dp); }); }
+    const n = 512, h = await field(n, [[4, 4, 0.5], [9, 9, 0.45], [22, 22, 0.35], [55, 55, 0.3], [140, 140, 0.2]], 5), tone = await field(n, [[3, 3, 0.5], [8, 8, 0.4], [30, 30, 0.3], [200, 200, 0.2]], 6), pit = new Float32Array(n * n);
+    for (let k = 0; k < 900; k++) { if (k % 500 === 0) await breathe(); const a = Math.pow(r(), 2.5) * 11 + 1.5, dp = r.range(0.4, 1); splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.4, 1), r() * 6, (i, d) => { pit[i] = Math.max(pit[i], (1 - d) * dp); }); }
     for (let i = 0; i < n * n; i++) h[i] -= pit[i] * 1.1;
-    const c = colourTexture(n, (i) => { const k = smooth(0.35, 0.95, tone[i]), v = 0.74 + tone[i] * 0.10 + h[i] * 0.08 - pit[i] * 0.2; _rgb[0] = mix(v, 0.36, k * 0.75); _rgb[1] = mix(v * 0.97, 0.34, k * 0.75); _rgb[2] = mix(v * 0.92, 0.32, k * 0.75); });
-    M.limestone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: c.map, color: tint(c.mean), normalMap: normalTexture(h, n, 2.0) });
+    const c = await colourTexture(n, (i) => { const k = smooth(0.35, 0.95, tone[i]), v = 0.74 + tone[i] * 0.10 + h[i] * 0.08 - pit[i] * 0.2; _rgb[0] = mix(v, 0.36, k * 0.75); _rgb[1] = mix(v * 0.97, 0.34, k * 0.75); _rgb[2] = mix(v * 0.92, 0.32, k * 0.75); });
+    M.limestone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: c.map, color: tint(c.mean), normalMap: await normalTexture(h, n, 2.0) });
     M.limestone.onBeforeCompile = (sh) => { // texture projected along the main axes, so block sides are not stretched
       sh.vertexShader = 'varying vec3 vP; varying vec3 vNo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vNo = normal;');
       sh.fragmentShader = 'varying vec3 vP; varying vec3 vNo;\n' + sh.fragmentShader
@@ -372,15 +375,15 @@ function makeMaterials(uTime) {
     };
   }
   { // soil: crumbs and gravel; the shader mixes two scales so the repeat does not show
-    const n = 1024, h = field(n, [[6, 6, 0.5], [17, 17, 0.35], [48, 48, 0.3], [130, 130, 0.28], [420, 420, 0.24]], 7), tone = field(n, [[5, 5, 0.4], [16, 16, 0.3], [70, 70, 0.3], [512, 512, 0.35]], 8);
+    const n = 1024, h = await field(n, [[6, 6, 0.5], [17, 17, 0.35], [48, 48, 0.3], [130, 130, 0.28], [420, 420, 0.24]], 7), tone = await field(n, [[5, 5, 0.4], [16, 16, 0.3], [70, 70, 0.3], [512, 512, 0.35]], 8);
     const gr = new Float32Array(n * n), gt = new Float32Array(n * n);
     for (let i = 0; i < n * n; i++) h[i] *= 0.45;
-    for (let k = 0; k < 6500; k++) {
+    for (let k = 0; k < 6500; k++) { if (k % 500 === 0) await breathe();
       const a = Math.pow(r(), 5) * 12 + 1.6, t = r() * 2 - 1, up = 0.25 + a * 0.10;
       splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.55, 1), r() * 6, (i, d) => { const v = Math.sqrt(1 - d * d); if (v > gr[i] * 0.8) { gr[i] = Math.max(gr[i], v); gt[i] = t; h[i] = Math.max(h[i], v * up); } });
     }
-    const c = colourTexture(n, (i) => { const v = 0.62 + tone[i] * 0.10 + (gr[i] ? 0 : h[i] * 0.12), g = gr[i] > 0.15 ? 0.7 : 0, s = 0.64 + gt[i] * 0.17; _rgb[0] = mix(v, s, g); _rgb[1] = mix(v, s * 1.02, g); _rgb[2] = mix(v, s * 1.10, g); });
-    M.soil = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, map: c.map, color: tint(c.mean), normalMap: normalTexture(h, n, 1.7) });
+    const c = await colourTexture(n, (i) => { const v = 0.62 + tone[i] * 0.10 + (gr[i] ? 0 : h[i] * 0.12), g = gr[i] > 0.15 ? 0.7 : 0, s = 0.64 + gt[i] * 0.17; _rgb[0] = mix(v, s, g); _rgb[1] = mix(v, s * 1.02, g); _rgb[2] = mix(v, s * 1.10, g); });
+    M.soil = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, map: c.map, color: tint(c.mean), normalMap: await normalTexture(h, n, 1.7) });
     M.soil.onBeforeCompile = (sh) => {
       sh.fragmentShader = `float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
         float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }\n` + sh.fragmentShader;
@@ -395,9 +398,9 @@ function makeMaterials(uTime) {
     };
   }
   { // bark
-    const n = 256, h = field(n, [[14, 3, 0.7], [30, 7, 0.5], [70, 24, 0.3]], 9);
-    const c = colourTexture(n, (i) => { const v = 0.5 + h[i] * 0.2; _rgb[0] = v; _rgb[1] = v * 0.94; _rgb[2] = v * 0.86; });
-    M.bark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, map: c.map, color: tint(c.mean), normalMap: normalTexture(h, n, 2.4) });
+    const n = 256, h = await field(n, [[14, 3, 0.7], [30, 7, 0.5], [70, 24, 0.3]], 9);
+    const c = await colourTexture(n, (i) => { const v = 0.5 + h[i] * 0.2; _rgb[0] = v; _rgb[1] = v * 0.94; _rgb[2] = v * 0.86; });
+    M.bark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, map: c.map, color: tint(c.mean), normalMap: await normalTexture(h, n, 2.4) });
   }
   const plant = (map, size, sway, lightThrough) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, map, alphaTest: 0.36, side: THREE.DoubleSide });
@@ -425,8 +428,8 @@ function makeMaterials(uTime) {
     };
     return m;
   };
-  M.leaf = plant(leafTexture(), 1024, [0.028, 0.16], '0.10');
-  const gt = grassTexture();
+  await breathe(); M.leaf = plant(leafTexture(), 1024, [0.028, 0.16], '0.10');
+  await breathe(); const gt = grassTexture();
   M.grass = plant(gt, 1024, [0.035, 1.6], '0.12');
   M.bush = plant(M.leaf.map, 1024, [0.006, 2.5], '0.14');
   return M;
@@ -554,10 +557,11 @@ class Instances {
 // ---------------------------------------------------------------------------------------------
 // The scene
 // ---------------------------------------------------------------------------------------------
-export function buildSite({ ground }) {
+export async function buildSite({ ground }) {
   const group = new THREE.Group(); group.name = 'tel-dan-gate';
-  const uTime = { value: 0 }, M = makeMaterials(uTime), R = D.clearRadius, PZ = D.plaza, CW = D.cityWall, MG = D.mainGate, SW = D.steleWall;
+  const uTime = { value: 0 }, M = await makeMaterials(uTime), R = D.clearRadius, PZ = D.plaza, CW = D.cityWall, MG = D.mainGate, SW = D.steleWall;
 
+  await breathe();
   // ---- hotspot and viewpoint ----
   const swPath = makePath([SW.north, SW.south]), nicheU = swPath.length - SW.nicheFromEnd, FACE = 0.045; // the inscribed face sits 4.5 cm in front of the wall plane
   const n0 = { ...swPath.at(nicheU) };
@@ -569,6 +573,7 @@ export function buildSite({ ground }) {
   const dist = (x, z) => Math.min(Math.hypot(x - stand.x, z - stand.z), 1.6 * Math.hypot(x - hotspot.position.x, z - hotspot.position.z));
   const lod = (x, z, k = 1) => { const d = dist(x, z) * k; return LODS[d < 5.2 ? 0 : d < 9.5 ? 1 : d < 19 ? 2 : 3]; };
 
+  await breathe();
   // ---- ground ----
   const cityPath = makePath(CW.line), cityLine = []; for (let i = 0; i <= 80; i++) { const p = cityPath.at(i / 80 * cityPath.length); cityLine.push([p.x, p.z]); }
   const cityTop = (x) => table(CW.height, x) + (noise(x * 0.9 + 3, 7) - 0.5) * 0.45 + (noise(x * 2.6, 2) - 0.5) * 0.22;
@@ -600,6 +605,7 @@ export function buildSite({ ground }) {
     B.finish(base, S, rad.length, true, 0, 1, 0); const g = B.mesh(M.soil, false); g.name = 'ground'; group.add(g);
   }
 
+  await breathe();
   // ---- stone collectors: one mesh each, so views away from them are culled ----
   const north = new Mesher(1 << 17), west = new Mesher(1 << 16), east = new Mesher(1 << 17), pave = new Mesher(1 << 18), loose = new Mesher(1 << 16), lime = new Mesher(1 << 15), core = new Mesher(1 << 14);
   const footprints = []; // [x, z, half width, half depth, yaw]: no paving or plants inside
@@ -607,9 +613,9 @@ export function buildSite({ ground }) {
   // colour of a wall stone: ochre and red-stained low down, grey and lichened towards the top
   const wallColor = (r, t) => { const s = clamp(0.95 - t * 1.2 + r.range(-0.4, 0.4)); let c = blend(r.pick(PAL.basalt), r.pick(PAL.ochre), s * 0.85); if (r() < 0.07) c = lin('#cfc5b3'); return jitter(r, c, 0.17, 0.04); };
 
-  function wall(B, { path, thick, height, top, size, seed, faces = 'fbse', base = () => 0, batter = 0.05, bulge = 0.29, niche = null, capSize = size * 1.1, lodK = 1, ashlar = null, inset = 0.075 }) {
+  async function wall(B, { path, thick, height, top, size, seed, faces = 'fbse', base = () => 0, batter = 0.05, bulge = 0.29, niche = null, capSize = size * 1.1, lodK = 1, ashlar = null, inset = 0.075 }) {
     const L = path.length, r = rng(seed), p0 = { ...path.at(0) }, p1 = { ...path.at(L) };
-    const side = (pt, hAt, maxH, s, sd, nic, hid = 1) => {
+    const side = async (pt, hAt, maxH, s, sd, nic, hid = 1) => {
       const frame = (u, v, w) => { const p = pt.at(u), q = w - v * batter; O[0] = p.x + p.nx * q; O[2] = p.z + p.nz * q; O[1] = p.y + v; };
       let list = cells(pt.length, maxH, s, sd, { aspect: 1.65, vary: 1.2 });
       if (nic) { // cut the neighbours back to a ring of hand-placed stones that hold the fragment
@@ -627,6 +633,7 @@ export function buildSite({ ground }) {
           poly([X + a, Y - b], [X + ox, Y - b + 0.02], [X + ox, Y - 0.06], [X + a, Y - 0.05]), poly([X + a, Y - 0.05], [X + ox, Y - 0.06], [X + ox - 0.01, Y + b], [X + a, Y + b]));
       }
       for (const c of list) {
+        await breathe();
         if (c.c[1] > hAt(c.c[0])) continue;
         const p = pt.at(c.c[0]), [S, K] = lod(p.x, p.z, lodK * hid), q = Math.sqrt(c.area), isAsh = ashlar && ashlar(c.c[0], c.c[1]); if (isAsh) continue;
         polyOutline(c.poly, c.c[0], c.c[1], S, c.ring ? 0.002 : 0.001, r() * TAU, 1);
@@ -644,10 +651,10 @@ export function buildSite({ ground }) {
     const front = { length: L, at: (u) => { const p = path.at(u); p.y = y(p); return p; } }, o = {};
     const backP = { length: L, at: (u) => { const p = path.at(L - u); o.x = p.x - p.nx * thick; o.z = p.z - p.nz * thick; o.nx = -p.nx; o.nz = -p.nz; o.y = base(p.x, p.z); return o; } };
     const endP = (e, s) => ({ length: thick, at: (u) => { const q = s < 0 ? thick - u : u; o.x = e.x - e.nx * q; o.z = e.z - e.nz * q; o.nx = s * e.nz; o.nz = -s * e.nx; o.y = base(e.x, e.z); return o; } });
-    if (faces.includes('f')) side(wrap(front), top, height, size, seed + 1, niche);
-    if (faces.includes('b')) side(backP, (u) => top(L - u), height, size, seed + 2, null, 2);
-    if (faces.includes('s')) side(endP(p0, -1), () => top(0), height, size * 0.95, seed + 3);
-    if (faces.includes('e')) side(endP(p1, 1), () => top(L), height, size * 0.95, seed + 4);
+    if (faces.includes('f')) await side(wrap(front), top, height, size, seed + 1, niche);
+    if (faces.includes('b')) await side(backP, (u) => top(L - u), height, size, seed + 2, null, 2);
+    if (faces.includes('s')) await side(endP(p0, -1), () => top(0), height, size * 0.95, seed + 3);
+    if (faces.includes('e')) await side(endP(p1, 1), () => top(L), height, size * 0.95, seed + 4);
     // rough upper surface
     const capF = (u, v, w) => { const p = path.at(u); O[0] = p.x - p.nx * v; O[2] = p.z - p.nz * v; O[1] = base(p.x, p.z) + top(clamp(u, 0, L)) - 0.09 + w; };
     for (const c of cells(L, thick, capSize, seed + 5, { aspect: 1.25, vary: 0.8 })) {
@@ -674,17 +681,19 @@ export function buildSite({ ground }) {
     stone(o.into ?? lime, r, flat(x, y + h - bev, z, yaw, r.range(-0.012, 0.012)), 0, 0, S, 4, { depth: bev, power: 3.2, back: h - bev + 0.05, backRings: 2, backScale: 1.0, backShade: 0.82, edgeDark: 0.1, lump: 0.07, tilt: 0.1, freq: 2, uvs: 1.3, color: jitter(r, o.color ?? r.pick(PAL.limestone), 0.12, 0.04), facet: r() < 0.5 });
   }
 
+  await breathe();
   // ---- city wall (north) ----
-  wall(north, { path: cityPath, thick: CW.thickness, height: 3.3, top: (u) => cityTop(cityPath.at(clamp(u, 0, cityPath.length)).x), size: CW.boulder, seed: 101, faces: 'f', base: (x, z) => level(x, z + 0.5) - 0.06, batter: 0.09, bulge: 0.31, lodK: 1.35, capSize: 0.42 });
+  await wall(north, { path: cityPath, thick: CW.thickness, height: 3.3, top: (u) => cityTop(cityPath.at(clamp(u, 0, cityPath.length)).x), size: CW.boulder, seed: 101, faces: 'f', base: (x, z) => level(x, z + 0.5) - 0.06, batter: 0.09, bulge: 0.31, lodK: 1.35, capSize: 0.42 });
 
+  await breathe();
   // ---- main gate (west) ----
   {
     const g = MG, r = rng(210), tw = g.towerEast - g.towerWest;
     // tower south of the passage: a solid mass, its passage side and corner cased in hewn limestone
-    wall(west, { path: makePath([[g.towerWest, g.towerSouth], [g.towerEast, g.towerSouth]]), thick: g.towerSouth - g.passageSouth, height: 2.1, top: ragged(g.towerHeight, 5, 0.2), size: 0.40, seed: 211, faces: 'fse', batter: 0.03, capSize: 0.5 });
+    await wall(west, { path: makePath([[g.towerWest, g.towerSouth], [g.towerEast, g.towerSouth]]), thick: g.towerSouth - g.passageSouth, height: 2.1, top: ragged(g.towerHeight, 5, 0.2), size: 0.40, seed: 211, faces: 'fse', batter: 0.03, capSize: 0.5 });
     // chamber walls further in, and the wall that closes the view as the road turns
-    wall(west, { path: makePath([[-26.4, -9.8], [-26.4, -2.6]]), thick: 1.4, height: 2, top: ragged(1.6, 9), size: 0.42, seed: 214, faces: 'fbse', base: (x, z) => level(x, z), batter: 0.03 });
-    wall(west, { path: makePath([[-19.2, -8.9], [-15.6, -8.9]]), thick: 1.0, height: 1.7, top: ragged(1.35, 13), size: 0.38, seed: 216, faces: 'fse', batter: 0.03 });
+    await wall(west, { path: makePath([[-26.4, -9.8], [-26.4, -2.6]]), thick: 1.4, height: 2, top: ragged(1.6, 9), size: 0.42, seed: 214, faces: 'fbse', base: (x, z) => level(x, z), batter: 0.03 });
+    await wall(west, { path: makePath([[-19.2, -8.9], [-15.6, -8.9]]), thick: 1.0, height: 1.7, top: ragged(1.35, 13), size: 0.38, seed: 216, faces: 'fse', batter: 0.03 });
     // ashlar casing: courses of hewn blocks along both sides of the passage
     const course = (x0, x1, z, face, rows, y0) => { for (let k = 0, y = y0; k < rows; k++) { const h = 0.46 + (k % 2) * 0.05; let x = x0 + (k % 2) * 0.12; while (x < x1 - 0.3) { const w = Math.min(r.range(0.55, 1.0), x1 - x); if (k < rows - 1 || r() < 0.8) block(r, x + w / 2, y, z + r.range(-0.03, 0.03), w - 0.015, h, 0.5, 0); x += w; } y += h - 0.005; } };
     course(-17.4, g.towerEast + 0.12, g.passageSouth + 0.06, 1, 4, -0.04);
@@ -696,25 +705,30 @@ export function buildSite({ ground }) {
     slab(g.thresholdX, -7.55, 0.95, 2.15, 0.17, 0.03); slab(g.thresholdX - 0.03, -5.62, 0.9, 1.55, 0.15, -0.04);
     ring(west, g.thresholdX - 0.18, 0.175, -8.2, [[0.17, 0], [0.155, 0.018], [0.11, 0.012], [0.085, -0.02], [0.0, -0.05]], 16, lin('#5d564f')); // [S] door socket
   }
+  await breathe();
   // ---- west side of the plaza ----
-  wall(west, { path: makePath([[D.westWall.x, D.westWall.south], [D.westWall.x - 0.35, MG.towerSouth + 0.05]]), thick: D.westWall.thickness, height: 1.8, top: ragged(D.westWall.height, 21, 0.4), size: 0.36, seed: 230, faces: 'fbs', batter: 0.04 });
+  await wall(west, { path: makePath([[D.westWall.x, D.westWall.south], [D.westWall.x - 0.35, MG.towerSouth + 0.05]]), thick: D.westWall.thickness, height: 1.8, top: ragged(D.westWall.height, 21, 0.4), size: 0.36, seed: 230, faces: 'fbs', batter: 0.04 });
 
+  await breathe();
   // ---- outer gate (south): only low stumps, so the valley stays in view ----
   {
     const g = D.outerGate, r = rng(240);
-    wall(east, { path: makePath([[-4.6, g.z + g.depth], [g.from, g.z + g.depth]]), thick: g.depth, height: 1.2, top: (u) => ragged(g.height, 31, 0.35)(u) * smooth(-2.2, 2.4, u), size: 0.36, seed: 241, lodK: 1.35, batter: 0.04 });
-    wall(east, { path: makePath([[g.to, g.z + g.depth + 0.1], [8.6, g.z + g.depth + 0.1]]), thick: g.depth, height: 1.2, top: (u) => ragged(g.height * 0.9, 35, 0.4)(u) * (1 - 0.6 * smooth(2, 4.2, u)), size: 0.34, seed: 245, lodK: 1.35, batter: 0.04 });
+    await wall(east, { path: makePath([[-4.6, g.z + g.depth], [g.from, g.z + g.depth]]), thick: g.depth, height: 1.2, top: (u) => ragged(g.height, 31, 0.35)(u) * smooth(-2.2, 2.4, u), size: 0.36, seed: 241, lodK: 1.35, batter: 0.04 });
+    await wall(east, { path: makePath([[g.to, g.z + g.depth + 0.1], [8.6, g.z + g.depth + 0.1]]), thick: g.depth, height: 1.2, top: (u) => ragged(g.height * 0.9, 35, 0.4)(u) * (1 - 0.6 * smooth(2, 4.2, u)), size: 0.34, seed: 245, lodK: 1.35, batter: 0.04 });
     for (const [x, w] of [[1.45, 1.5], [3.35, 1.95]]) { const S = rectOutline(w, 0.7, 24); stone(east, r, flat(x, 0.05, g.z + 0.6, r.range(-0.05, 0.05)), 0, 0, S, 4, { depth: 0.06, power: 4, back: 0.2, color: lin('#847a70'), edgeDark: 0.3, lump: 0.12 }); footprints.push([x, g.z + 0.6, w / 2, 0.35, 0]); }
   }
 
+  await breathe();
   // ---- wall with the fragment (east) ----
   const steleTop = (u) => ragged(SW.height, 44, 0.24)(u) * (1 - 0.22 * smooth(2.2, 0, u)) - 0.10 * smooth(swPath.length - 0.35, swPath.length, u);
-  wall(east, { path: swPath, thick: SW.thickness, height: 1.35, top: steleTop, size: SW.boulder, seed: 260, batter: 0.03, bulge: 0.3, capSize: 0.32, inset: 0.13, niche: { u: nicheU, v: SW.nicheHeight, w: SW.nicheWidth, h: SW.nicheTall } });
+  await wall(east, { path: swPath, thick: SW.thickness, height: 1.35, top: steleTop, size: SW.boulder, seed: 260, batter: 0.03, bulge: 0.3, capSize: 0.32, inset: 0.13, niche: { u: nicheU, v: SW.nicheHeight, w: SW.nicheWidth, h: SW.nicheTall } });
 
+  await breathe();
   // ---- low foundations and tumble east of the plaza ----
   for (const [a, b, h, t, sd] of [[[12.6, -6.4], [21, -7.6], 0.5, 0.9, 1], [[13.4, -1.6], [19.4, 0.4], 0.42, 0.8, 2], [[19.9, 0.2], [21.2, -7.2], 0.4, 0.8, 3], [[13.2, 5.6], [23, 7.8], 0.5, 0.85, 4], [[16.8, 1.0], [15.8, 6.0], 0.36, 0.75, 5]])
-    wall(east, { path: makePath([a, b]), thick: t, height: 0.8, top: ragged(h, sd * 7, 0.4), size: 0.34, seed: 280 + sd * 10, lodK: 1.4, base: (x, z) => level(x, z) - 0.05, batter: 0.03, capSize: 0.36 });
+    await wall(east, { path: makePath([a, b]), thick: t, height: 0.8, top: ragged(h, sd * 7, 0.4), size: 0.34, seed: 280 + sd * 10, lodK: 1.4, base: (x, z) => level(x, z) - 0.05, batter: 0.03, capSize: 0.36 });
 
+  await breathe();
   // ---- dais, bench, standing stones ----
   function ring(B, x, y, z, prof, S, col, lobes = 0) { // turned stone: profile of [radius, height], outside to inside
     B.room(prof.length * S, prof.length * S * 2); const base = B.n; let v = 0;
@@ -747,6 +761,7 @@ export function buildSite({ ground }) {
     footprints.push([s.x, s.z + 0.55, 1.95, 0.85, 0]);
   }
 
+  await breathe();
   // ---- paving ----
   {
     const X0 = -26, X1 = 11, Z0 = -10.6, Z1 = 25, r = rng(400);
@@ -772,6 +787,7 @@ export function buildSite({ ground }) {
     }
   }
 
+  await breathe();
   // ---- loose stones and pebbles ----
   {
     const r = rng(500), put = (x, z, q, flatness) => {
@@ -794,6 +810,7 @@ export function buildSite({ ground }) {
     for (let i = 0; i < 90; i++) { const x = r.range(-9, 20), z = table(cityLine, x) + 0.15 + Math.abs(r.gauss()) * 0.5; if (!covered(x, z, 0.05)) put(x, z, r.range(0.04, 0.15), 0.7); }
   }
 
+  await breathe();
   // ---- trees and shrubs ----
   {
     const oak = (r) => (r() < 0.5 ? 0 : 1), long = () => 2, r = rng(600);
@@ -844,6 +861,7 @@ export function buildSite({ ground }) {
     group.add(S.mesh(sh.leaves, M.leaf, true));
   }
 
+  await breathe();
   // ---- grass and small plants ----
   {
     const r = rng(700), hill = [new Instances(), new Instances()], near = [new Instances(), new Instances()], bush = new Instances();

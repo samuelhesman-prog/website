@@ -5,6 +5,9 @@ import * as THREE from 'three';
 export const R = 6371000;
 const D = Math.PI / 180;
 
+/** long work is cut into slices so that the picture keeps moving: call "await breathe()" often; it only pauses when the slice is used up */
+export const pace = { slice: 1e9 }; let since = 0;
+export const breathe = async () => { if (performance.now() - since < pace.slice) return; await new Promise(r => { const c = new MessageChannel(); requestAnimationFrame(() => { c.port1.onmessage = r; c.port2.postMessage(0); }); }); since = performance.now(); };
 const cache = new Map(); // textures and height files are shared between sites
 const once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
 export const asset = n => window.ASSETS?.[n] ?? 'data/' + n; // the single-file build carries its data inline
@@ -88,24 +91,24 @@ export async function loadEarth({ terrain = null, lon = 35.4, lat = 32, renderer
 
   const group = new THREE.Group();
   const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; group.add(m); return m; };
-  function gridGeometry(w, h, at) {
+  async function gridGeometry(w, h, at) {
     const p = new Float32Array((w + 1) * (h + 1) * 3), uv = new Float32Array((w + 1) * (h + 1) * 2), ix = new Uint32Array(w * h * 6);
-    for (let j = 0, k = 0; j <= h; j++) for (let i = 0; i <= w; i++, k++) { const v = at(i, j); p[k * 3] = v.x; p[k * 3 + 1] = v.y; p[k * 3 + 2] = v.z; uv[k * 2] = i / w; uv[k * 2 + 1] = 1 - j / h; }
+    for (let j = 0, k = 0; j <= h; j++, await breathe()) for (let i = 0; i <= w; i++, k++) { const v = at(i, j); p[k * 3] = v.x; p[k * 3 + 1] = v.y; p[k * 3 + 2] = v.z; uv[k * 2] = i / w; uv[k * 2 + 1] = 1 - j / h; }
     for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * (w + 1) + i, b = a + w + 1; ix[k++] = a; ix[k++] = b; ix[k++] = a + 1; ix[k++] = a + 1; ix[k++] = b; ix[k++] = b + 1; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1)); return g;
   }
   // each surface is cut away where the next finer one takes over
   const r1 = levels[0]?.rect, cut = 0.3;
-  const globeGeo = gridGeometry(720, 360, (i, j) => toWorld(-180 + i / 2, 90 - j / 2, 0));
+  const globeGeo = await gridGeometry(720, 360, (i, j) => toWorld(-180 + i / 2, 90 - j / 2, 0));
   const far = [];
   far.push(add(globeGeo, surface(maps[0], !r1 ? new THREE.Vector4(2, 2, 2, 2) : new THREE.Vector4(r1[0] + cut / 360, (mlat(r1[3]) + 90 + cut) / 180, r1[2] - cut / 360, (mlat(r1[1]) + 90 - cut) / 180))));
   let last;
-  levels.forEach((l, i) => {
+  for (const [i, l] of levels.entries()) {
     const [w, h] = l.mesh, r = l.rect, W = r[2] - r[0], H = r[3] - r[1], c = levels[i + 1]?.rect;
     const hole = c ? new THREE.Vector4((c[0] - r[0]) / W + 1.3 / w, 1 - (c[3] - r[1]) / H + 1.3 / h, (c[2] - r[0]) / W - 1.3 / w, 1 - (c[1] - r[1]) / H - 1.3 / h) : new THREE.Vector4(2, 2, 2, 2);
-    last = gridGeometry(w, h, (x, y) => toWorld((r[0] + x / w * W) * 360 - 180, mlat(r[1] + y / h * H), l.h[y * (w + 1) + x] / 10 - 500));
-    const m = add(last, surface(maps[i + 1], hole)); if (i < 2) far.push(m);
-  });
+    last = await gridGeometry(w, h, (x, y) => toWorld((r[0] + x / w * W) * 360 - 180, mlat(r[1] + y / h * H), l.h[y * (w + 1) + x] / 10 - 500));
+    const m = add(last, surface(maps[i + 1], hole)); if (i < 2) far.push(m); await breathe();
+  }
   // the finest patch also catches the model's shadows
   let shadow = null;
   if (last) {
@@ -137,7 +140,7 @@ export async function loadEarth({ terrain = null, lon = 35.4, lat = 32, renderer
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
-  const clouds = add(gridGeometry(240, 120, (i, j) => toWorld(-180 + i * 1.5, 90 - j * 1.5, 16000)), cloudMat); clouds.renderOrder = 5;
+  const clouds = add(await gridGeometry(240, 120, (i, j) => toWorld(-180 + i * 1.5, 90 - j * 1.5, 16000)), cloudMat); clouds.renderOrder = 5;
 
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
     uniforms: { ...U, uInv: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Matrix4() }, uO: { value: new THREE.Vector3() }, uAir: { value: 0 }, uLonRot: { value: new THREE.Matrix3() } },

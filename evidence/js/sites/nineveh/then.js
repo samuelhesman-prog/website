@@ -8,7 +8,7 @@ import { ancientNineveh } from './city.js';
 const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export async function build({ ground }) {
   const group = new THREE.Group(), below = new THREE.Group(), above = new THREE.Group(); group.add(below, above);
-  below.add(P.shell(), P.daylight(), await P.frieze(), P.colossi()); const city = ancientNineveh(ground); above.add(...city); group.userData.stats = city.stats;
+  below.add(P.shell(), P.daylight(), await P.frieze(), P.colossi()); const city = await ancientNineveh(ground); above.add(...city); group.userData.stats = city.stats;
   const plain = T.propMaterial({ instanced: true }), white = g => { g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; };
   const inst = (g, list) => { const m = new THREE.InstancedMesh(white(g), plain, list.length), o = new THREE.Object3D(), c = new THREE.Color(); list.forEach((e, i) => { o.position.copy(e.p); o.rotation.set(...(e.r ?? [0, 0, 0])); o.scale.set(...(e.k ?? [1, 1, 1])); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setRGB(...e.c)); }); m.frustumCulled = false; below.add(m); };
   // ---- bronze lampstands
