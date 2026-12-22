@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A World of Evidence · Sam Hesman</title>
+<meta name="description" content="Fly from space to Tel Dan, Jericho and Lachish, see each place then and today, and examine what archaeologists found there.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05070d">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/BufferGeometryUtils":"./vendor/BufferGeometryUtils.js"}}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage" data-mode="loading">
+  <canvas id="view" tabindex="0" aria-label="Interactive globe and landscapes"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <svg id="leaders" aria-hidden="true"></svg><div id="markers"></div>
+  <section id="hub">
+    <a id="site-home" href="../back-room.html">← The back room</a>
+    <h1>A World of Evidence</h1>
+    <p>Turn the globe, then choose a place.</p>
+    <ul id="places"></ul>
+  </section>
+  <div id="caption"><h2 id="cap-title"></h2><p id="cap-sub"></p></div>
+  <div id="hots"></div>
+  <canvas id="fade" hidden aria-hidden="true"></canvas>
+  <div id="eras" role="group" aria-label="Then or today"></div>
+  <nav id="controls" aria-label="Journey">
+    <button id="home">Back to globe</button>
+    <button id="play">Pause</button><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Position in the journey">
+    <span id="views"></span>
+    <button id="about-btn" aria-expanded="false" aria-controls="about">About</button><button id="full">Full screen</button>
+  </nav>
+  <section id="about" class="panel" hidden><button class="close" aria-label="Close">Close</button><h2>About this reconstruction</h2><div id="about-body"></div>
+    <p class="credits">Elevation: Mapzen/AWS Terrain Tiles (SRTM and others). Imagery: <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0, recoloured; NASA Blue Marble. Built with Three.js.</p><p class="credits" id="esv-notice" hidden></p></section>
+  <section id="artifact" hidden aria-label="Examine the find">
+    <canvas id="object" tabindex="0" aria-label="The find in three dimensions. Arrow keys turn it, plus and minus zoom."></canvas>
+    <header><h2 id="obj-title"></h2><p id="obj-date"></p><p id="obj-meta"></p></header>
+    <aside id="text-panel" class="panel" hidden><button class="close">Close</button><h2>The inscription</h2><p class="note">Bright letters survive on the stone. Dim letters are restored by its editors.</p><ol id="lines"></ol><p class="credits" id="obj-credit"></p></aside>
+    <aside id="facts-panel" class="panel" hidden><button class="close">Close</button><h2 id="facts-title"></h2><div id="verse"></div><dl id="facts"></dl><h3>Read the scholarship</h3><ul id="essays"></ul><p class="credits" id="facts-credit"></p></aside>
+    <nav id="obj-controls" aria-label="Find"><button id="obj-close">Back to the site</button><button id="obj-text" aria-pressed="false">Read the text</button><button id="obj-house">Find “House of David”</button><button id="obj-turn" aria-pressed="false" hidden>See the inscription</button><button id="obj-facts" aria-pressed="false">Facts</button><button id="obj-sharp" aria-pressed="false">Sharpen</button><button id="obj-join" aria-pressed="true">All fragments</button><button id="obj-home">Reset view</button></nav>
+    <p id="obj-hint">Drag to turn. Scroll or pinch to zoom. Shift-drag or two fingers to move.</p>
+  </section>
+  <div id="loading" role="status"><span id="load-text">Loading the Earth</span><span class="track"><i id="bar"></i></span></div>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

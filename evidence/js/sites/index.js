@@ -1,0 +1,5 @@
+// The places offered on the globe. To add one: make a folder beside these and list it here.
+import telDan from './tel-dan/site.js';
+import jericho from './jericho/site.js';
+import lachish from './lachish/site.js';
+export default [telDan, jericho, lachish];
