@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { loadEarth } from './earth.js';
 import { makeFlight, viewPose, standPose, blend, pose, clamp, smooth } from './flight.js';
-import { steleInPlace, objectInPlace, loadStele, ArtifactViewer } from './artifact.js';
+import { steleInPlace, stoneInPlace, objectInPlace, loadStele, ArtifactViewer } from './artifact.js';
 import { verses, esvLink, esvNotice } from './verses.js';
 import sites from './sites/index.js';
 
@@ -40,10 +40,10 @@ function prepare(def, eraId) {
     s.finds = [];
     for (const h of model.hotspots ?? (model.hotspot ? [{ id: 'stele', ...model.hotspot }] : [])) {
       const data = era.finds?.[h.id]; if (!data) continue; const f = { id: h.id, data }; s.finds.push(f);
-      if (data.bin) { f.stele = await loadStele(data, 16); f.obj = steleInPlace(f.stele); f.obj.scale.setScalar(Math.min(h.width / 0.243, h.height / 0.328)); f.obj.userData.size = [0.243, 0.328, 0]; f.top = 0.235; }
+      if (data.bin) { f.stele = await loadStele(data, 16); if (model.stone) { f.obj = stoneInPlace(f.stele, model.stone(f.stele.map)); f.top = h.height / 2 + 0.04; } else { f.obj = steleInPlace(f.stele); f.obj.scale.setScalar(Math.min(h.width / 0.243, h.height / 0.328)); f.obj.userData.size = [0.243, 0.328, 0]; f.top = 0.235; } }
       else { f.object = (await import('./objects.js')).OBJECTS[data.object](); f.obj = objectInPlace(f.object); f.top = f.object.userData.size[1] / 2 + 0.05; }
       f.obj.position.copy(h.position); f.obj.quaternion.copy(h.quaternion); if (f.object?.userData.lies && new THREE.Vector3(0, 0, 1).applyQuaternion(h.quaternion).y < 0.3) f.obj.rotateX(-0.95); s.group.add(f.obj);
-      f.from = s.stands.filter(p => Math.hypot(p.x - h.position.x, p.z - h.position.z) < 9);   // the places from which it is close enough to examine
+      f.s = model.walk?.near(h.position.x, h.position.z); f.from = s.stands.filter(p => Math.hypot(p.x - h.position.x, p.z - h.position.z) < 9);   // the places from which it is close enough to examine
     }
     return s;
   })().catch(e => { loaded.delete(id); throw e; }));
@@ -54,19 +54,20 @@ function show(s) { // put one world on screen: the bare globe or a site
   if (s) for (const l of s.labels) { l.el = document.createElement('div'); l.el.className = 'label' + (l.site ? ' site' : ''); l.el.textContent = l.text; $('labels').append(l.el); }
   if (s) for (const f of s.finds) { f.el = document.createElement('button'); f.el.className = 'hot'; f.el.hidden = true; f.el.textContent = 'Examine ' + f.data.short; f.el.onclick = () => openArtifact(f); $('hots').append(f.el); }
 }
-const within = f => f.from.includes(standing ?? site.stands[0]);
+const within = f => site.model.walk ? Math.abs(along - f.s) < 3.4 : f.from.includes(standing ?? site.stands[0]);
 
 // ---------------------------------------------------------------- drawing
-let shadowKey = '', arrived = 0, tock = 0; const v3 = new THREE.Vector3(), fwd = new THREE.Vector3();
+let shade = 0, shadowKey = '', arrived = 0, tock = 0; const v3 = new THREE.Vector3(), fwd = new THREE.Vector3();
 function draw(p, life = 0) {
   now = p; const e = site?.earth ?? globe, near = p.dist < 14000;
   camera.position.copy(p.pos); camera.quaternion.copy(p.quat); camera.fov = W / H < 0.8 ? p.fov * (p.dist < 100 ? 1.12 : 1.36) : p.fov;
   const off = mode === 'hub' || hub.shift > 0.001 ? hub.shift : 0;
   if (off) camera.setViewOffset(W, H, W > 760 ? -W * 0.15 * off : 0, W > 760 ? 0 : H * 0.17 * off, W, H); else camera.clearViewOffset();
   camera.updateProjectionMatrix(); e.update(camera, { dist: p.dist, lon: p.lon });
-  sun.castShadow = !!site && near;
+  const dark = p.dark ?? 0; if (dark !== shade) $('dark').style.opacity = shade = dark;
+  sun.castShadow = !!site && near && !p.inside;
   if (site) {
-    site.model.group.visible = near; if (near) site.model.update(life); for (const f of site.finds) { f.obj.visible = near; const h = f.obj.userData.halo; h.material.uniforms.t.value = life; h.visible = (mode === 'stand' || mode === 'moving' || mode === 'flight') && p.dist < 200 && within(f); }
+    site.model.group.visible = near; if (site.model.walk) site.earth.group.visible = !p.inside; if (near) site.model.update(life, camera, !!p.inside); for (const f of site.finds) { f.obj.visible = near; const h = f.obj.userData.halo; h.material.uniforms.t.value = life; h.visible = (mode === 'stand' || mode === 'moving' || mode === 'flight') && p.dist < 200 && within(f); }
     // tight shadows around someone standing, wide ones from the air
     const small = site.model.clearRadius && site.model.clearRadius < 80, k = clamp((Math.log(Math.max(p.dist, 60)) - Math.log(60)) / Math.log(6)), size = small ? 75 : 95 + 205 * k, c = sun.shadow.camera, st = standing ?? site.stands[0];
     sun.target.position.set(st.x * (1 - k) * (small ? 0 : 0.85), 0, st.z * (1 - k) * (small ? 0 : 0.85)); sun.position.copy(sunDir).multiplyScalar(900).add(sun.target.position); sun.target.updateMatrixWorld();
@@ -123,7 +124,7 @@ async function go(def) {
   };
 }
 function enter(s, at = 0, play = true) {
-  show(s); standing = s.stands[0]; t = at; setMode('flight'); $('seek').max = s.T; $('about-body').innerHTML = s.era.about; eraButtons(); $('home').hidden = false;
+  show(s); standing = s.stands[0]; along = standing.s ?? 0; walkUI(); t = at; setMode('flight'); $('seek').max = s.T; $('about-body').innerHTML = s.era.about; eraButtons(); $('home').hidden = false;
   stands(s); setPlaying(play); dirty = true;
   if (!s.warm) { s.warm = true; draw(flightPose(s.T1)); draw(flightPose(s.T)); draw(flightPose(t)); }   // prepare the scene now, so the flight does not hitch when it appears
 }
@@ -145,7 +146,7 @@ async function switchEra(id) {
   if (!s) return; if (site?.def !== def || glide || !['stand', 'above'].includes(mode)) { b.textContent = was; return; }
   // hold the old picture over the new scene and let it fade: from above, the same ground then changes in place
   const f = $('fade'); draw(mode === 'above' ? abovePose() : herePose(), life); f.width = canvas.width; f.height = canvas.height; f.getContext('2d').drawImage(canvas, 0, 0); f.classList.remove('out'); f.hidden = false;
-  closePanels(); show(s); standing = s.stands[0]; t = s.T; $('about-body').innerHTML = s.era.about; eraButtons(); stands(s); caption(s.T); arrived = life;
+  closePanels(); show(s); standing = s.stands[0]; along = standing.s ?? 0; walkUI(); t = s.T; $('about-body').innerHTML = s.era.about; eraButtons(); stands(s); caption(s.T); arrived = life;
   if (mode === 'stand') Object.assign(look, { yaw: standing.yaw, pitch: standing.pitch, fov: standing.fov ?? 60 });
   markView(mode === 'above' ? s.stands.length : 0); draw(mode === 'above' ? abovePose() : herePose(), life); s.warm = true;
   requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add('out'))); setTimeout(() => { if (f.classList.contains('out')) f.hidden = true; }, calm ? 60 : 1500);
@@ -155,22 +156,47 @@ const abovePose = () => { const v = site.fly(site.T1); const zoomFit = 1 + Math.
 const herePose = () => standPose({ ...standing, yaw: look.yaw, pitch: look.pitch, fov: look.fov });
 function flightPose(x) {
   if (x <= site.T1) { const v = site.fly(x); if (W / H < 1.3) v.dist *= 1 + smooth(site.T1 * 0.8, site.T1, x) * Math.min(1.1, 1.5 / (W / H) - 1); return viewPose(site.earth, v); }
-  const s = site.stands[0], e = clamp((x - site.T1) / site.def.landing), k = e * e * e * (e * (e * 6 - 15) + 10); return blend(flightPose(site.T1), standPose({ ...s, fov: s.fov ?? 60 }), k);
+  const s = site.stands[0], e = clamp((x - site.T1) / site.def.landing); if (site.model.walk) return descend(flightPose(site.T1), s, e); const k = e * e * e * (e * (e * 6 - 15) + 10); return blend(flightPose(site.T1), standPose({ ...s, fov: s.fov ?? 60 }), k);
 }
 const seek = x => { t = clamp(x, 0, site.T); dirty = true; };
 function setPlaying(p) { playing = p; text('play', p ? 'Pause' : 'Play'); if (site) markView(-1); }
-function arrive() { standing = site.stands[0]; Object.assign(look, { yaw: standing.yaw, pitch: standing.pitch, fov: standing.fov ?? 60 }); playing = false; arrived = life; setMode('stand'); markView(0); dirty = true; }
+function arrive() { standing = site.stands[0]; along = standing.s ?? 0; Object.assign(look, { yaw: standing.yaw, pitch: standing.pitch, fov: standing.fov ?? 60 }); playing = false; arrived = life; setMode('stand'); markView(0); dirty = true; }
 function travel(to, after) { const from = { ...now, pos: now.pos.clone(), quat: now.quat.clone() }, t0 = performance.now(), dur = calm ? 1 : 2600; glide = time => { const u = clamp((time - t0) / dur), e = u * u * u * (u * (u * 6 - 15) + 10); draw(blend(from, to, e), life); if (u === 1) { glide = null; after(); } }; }
-function toStand(p) { if (glide || switching) return; standing = p; Object.assign(look, { yaw: p.yaw, pitch: p.pitch, fov: p.fov ?? 60 }); setMode('moving'); travel(herePose(), () => { setMode('stand'); markView(site.stands.indexOf(p)); }); markView(site.stands.indexOf(p)); }
-function toAbove() { if (glide || switching) return; Object.assign(orbit, { heading: 0, pitch: 0, zoom: 1 }); setMode('moving'); travel(abovePose(), () => { setMode('above'); markView(site.stands.length); }); markView(site.stands.length); }
+function toStand(p) { if (glide || switching) return; if (site.model.walk) return walkTo(p); standing = p; Object.assign(look, { yaw: p.yaw, pitch: p.pitch, fov: p.fov ?? 60 }); setMode('moving'); travel(herePose(), () => { setMode('stand'); markView(site.stands.indexOf(p)); }); markView(site.stands.indexOf(p)); }
+function toAbove() { if (glide || switching) return; Object.assign(orbit, { heading: 0, pitch: 0, zoom: 1 }); setMode('moving'); if (now.inside) { const top = surfacePose(standing), here = herePose(), up = abovePose(); run(3400, u => cut(u, () => here, v => blend(top, up, v * v * (3 - 2 * v))), () => { setMode('above'); markView(site.stands.length); }); } else travel(abovePose(), () => { setMode('above'); markView(site.stands.length); }); markView(site.stands.length); }
 function home() {
-  if (glide || switching || !site) return; closePanels(); setMode('leaving'); const from = { ...now, pos: now.pos.clone(), quat: now.quat.clone() }, d = site.def, t0 = performance.now(), dur = calm ? 1 : 4200, d0 = Math.max(from.dist, 150), lon0 = from.dist > 3e4 ? from.lon : d.lon;
+  if (glide || switching || !site) return; closePanels(); setMode('leaving'); const under = now.inside, from = under ? surfacePose(standing) : { ...now, pos: now.pos.clone(), quat: now.quat.clone() }, d = site.def, t0 = performance.now(), dur = calm ? 1 : 4200, d0 = Math.max(from.dist, 150), lon0 = from.dist > 3e4 ? from.lon : d.lon;
   glide = time => {
     const u = clamp((time - t0) / dur), e = u * u * (3 - 2 * u), dist = Math.exp(Math.log(d0) * (1 - e) + Math.log(1.75e7) * e); hub.shift = smooth(0.7, 1, u);
-    const up = viewPose(site.earth, { lon: lon0, lat: d.lat, h: site.earth.meta.h0, dist, heading: 0, pitch: 90 }); draw(u < 0.4 ? blend(from, up, smooth(0, 0.4, u)) : up, life);
+    const up = viewPose(site.earth, { lon: lon0, lat: d.lat, h: site.earth.meta.h0, dist, heading: 0, pitch: 90 }); const p = u < 0.4 ? blend(from, up, smooth(0, 0.4, u)) : up; if (under) p.dark = 1 - smooth(0, 0.16, u); draw(p, life);
     if (u === 1) { glide = null; Object.assign(hub, { lon: lon0, lat: d.lat, dist: 1.75e7, vLon: 0, vLat: 0, idle: 0, shift: 1 }); show(null); setMode('hub'); $('caption').style.opacity = 0; }
   };
 }
+
+// ---------------------------------------------------------------- places underground, where one walks along a passage
+let along = 0, stride = 0, speed = 0, held = 0, trod = 0;
+const wrap = a => ((a + 540) % 360 + 360) % 360 - 180;
+const run = (ms, path, after) => { const t0 = performance.now(), dur = calm ? 1 : ms; glide = time => { const u = clamp((time - t0) / dur); draw(path(u), life); if (u === 1) { glide = null; after(); } }; };
+/** two moves joined by darkness */
+const cut = (u, a, b) => { const p = u < 0.5 ? a(u * 2) : b(u * 2 - 1); return { ...p, dark: u < 0.5 ? smooth(0.45, 0.95, u * 2) : 1 - smooth(0.05, 0.6, u * 2 - 1) }; };
+const surfacePose = p => standPose({ x: p.x, y: site.earth.groundAt(p.x, p.z) + 22, z: p.z + 6, yaw: 0, pitch: -72, fov: 50 });
+const walkPose = (s, turn, pitch, fov) => { const w = site.model.walk, at = w.at(s); return standPose({ ...at, yaw: w.yaw(s) + turn, pitch, fov }); };
+/** walk the last few metres up to a stand */
+const approach = (p, v) => { const w = site.model.walk, turn = wrap(p.yaw - w.yaw(p.s)), back = (Math.abs(turn) < 90 ? 1 : -1) * 3.2 * (1 - v) ** 2, [lo, hi] = w.limits(p.s), s = clamp(p.s - back, lo, hi); return walkPose(s, turn * (Math.abs(turn) < 90 ? smooth(0.1, 1, v) : 1), p.pitch, p.fov ?? 60); };
+const descend = (from, p, u) => cut(u, v => blend(from, surfacePose(p), v * v), v => approach(p, v));
+function walkTo(p) {
+  const from = { ...now, pos: now.pos.clone(), quat: now.quat.clone() }, i = site.stands.indexOf(p), w = site.model.walk, s0 = along, t0 = wrap(look.yaw - w.yaw(s0)), t1 = wrap(p.yaw - w.yaw(p.s)), l = { ...look }, d = p.s - s0, [lo, hi] = w.limits(s0), direct = from.inside && Math.abs(d) < 14 && p.s >= lo && p.s <= hi;
+  setMode('moving'); markView(i); const done = () => { standing = p; along = p.s; speed = 0; Object.assign(look, { yaw: p.yaw, pitch: p.pitch, fov: p.fov ?? 60 }); setMode('stand'); markView(i); };
+  if (direct) run(1300 + Math.abs(d) * 260, u => { const e = u * u * (3 - 2 * u); return walkPose(s0 + d * e, t0 + wrap(t1 - t0) * e, l.pitch + (p.pitch - l.pitch) * e, l.fov + ((p.fov ?? 60) - l.fov) * e); }, done);
+  else if (from.inside) run(4200, u => cut(u, v => walkPose(clamp(s0 + Math.sign(d) * 3 * v * v, lo, hi), t0, l.pitch, l.fov), v => approach(p, v)), done);
+  else run(4600, u => descend(from, p, u), done);
+}
+function step(dt) {
+  held = stride ? held + dt : 0; speed += (stride * (1.5 + 1.7 * smooth(2.5, 6, held)) - speed) * (1 - Math.exp(-dt * 5)); if (Math.abs(speed) < 0.01) { speed = 0; return; }
+  const w = site.model.walk, y0 = w.yaw(along), turn = wrap(look.yaw - y0), ahead = Math.abs(turn) < 90 ? 1 : -1, [lo, hi] = w.limits(along), s = clamp(along + speed * ahead * dt, lo, hi); trod += Math.abs(s - along); if (s === along) { speed = 0; return; }
+  along = s; let to = turn; if (!P.size) to += wrap((ahead > 0 ? 0 : 180) - turn) * (1 - Math.exp(-dt * 1.3)); look.yaw = w.yaw(s) + to; standing = { ...w.at(s), yaw: look.yaw, pitch: look.pitch }; if (!calm) standing.y += Math.sin(trod * 4.2) * 0.012; markView(site.stands.findIndex(p => Math.abs(p.s - s) < 1.2));
+}
+const walkUI = () => { $('walk').hidden = !site.model.walk; stride = speed = 0; };
 
 // ---------------------------------------------------------------- the object up close
 let viewer = null, still = 0, found = null;
@@ -180,9 +206,9 @@ function openArtifact(f = site?.finds.find(within)) {
   const size = half * 2 * o.scale.x / (2 * camera.position.distanceTo(o.getWorldPosition(new THREE.Vector3())) * Math.tan(camera.fov * D / 2)), turned = camera.quaternion.clone().invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
   o.visible = false; still = 4; for (const x of site.finds) x.el.hidden = true; renderer.render(scene, camera);       // the object leaves its place
   setMode('artifact'); $('artifact').hidden = false; viewer ??= new ArtifactViewer($('object')); viewer.load(site.id + '/' + f.id, f); viewer.resize(W, H, devicePixelRatio); insets();
-  viewer.start({ x: c.x / W, y: c.y / H, size, quat: turned }); $('obj-sharp').setAttribute('aria-pressed', false); $('obj-join').setAttribute('aria-pressed', true); $('object').focus({ preventScroll: true });
+  viewer.start({ x: c.x / W, y: c.y / H, size, quat: turned }); for (const b of ['obj-sharp', 'obj-orig']) $(b).setAttribute('aria-pressed', false); $('obj-join').setAttribute('aria-pressed', true); $('object').focus({ preventScroll: true });
   $('obj-turn').hidden = !f.data.underside; $('obj-turn').setAttribute('aria-pressed', false); if (f.data.underside) setTimeout(() => { if (mode === 'artifact' && found === f && !viewer.goal.yaw && !viewer.goal.pitch) turnOver(true); }, calm ? 0 : 1900);
-  if (f.stele) setTimeout(() => { if (mode === 'artifact' && found === f) viewer.join(true); }, calm ? 0 : 1500);
+  if (f.data.buttons?.includes('join')) setTimeout(() => { if (mode === 'artifact' && found === f) viewer.join(true); }, calm ? 0 : 1500);
 }
 function closeArtifact() { if (mode !== 'artifact') return; closePanels(); $('obj-title').parentElement.style.opacity = ''; setMode('stand'); viewer.stop(() => { $('artifact').hidden = true; dirty = true; canvas.focus({ preventScroll: true }); }); }
 function insets() { if (!viewer) return; const open = !$('text-panel').hidden || !$('facts-panel').hidden; viewer.setInset(W > 760 ? { l: 0, r: open ? Math.min(490, W * 0.42 + 20) / W : 0, t: 0.02, b: 0.09 } : { l: 0, r: 0, t: 0.12, b: open ? 0.60 : 0.18 }); $('obj-hint').hidden = open; $('obj-title').parentElement.style.opacity = open ? 0 : 1; }
@@ -194,14 +220,14 @@ function pick(n, zoom) { picked = n; viewer?.showLine(n, zoom); [...$('lines').q
 function describe({ data: d }) {
   $('lines').replaceChildren(); $('facts').replaceChildren(); $('essays').replaceChildren(); $('verse').replaceChildren(); (d.lines ?? []).forEach(([he, en], i) => {
   const li = document.createElement('li'), b = document.createElement('button'); b.setAttribute('aria-pressed', false);
-  const n = Object.assign(document.createElement('span'), { className: 'n', textContent: i + 1 }), h = Object.assign(document.createElement('span'), { className: 'h', lang: 'arc' }), e = Object.assign(document.createElement('span'), { className: 'e', textContent: en });
+  const n = Object.assign(document.createElement('span'), { className: 'n', textContent: i + 1 }), h = Object.assign(document.createElement('span'), { className: 'h', lang: d.lang ?? 'arc' }), e = Object.assign(document.createElement('span'), { className: 'e', textContent: en });
   he.split(/(\{.*?\})/).filter(Boolean).forEach(p => p[0] === '{' ? h.append(Object.assign(document.createElement('b'), { textContent: p.slice(1, -1) })) : h.append(p));
   // long lines may wrap, but only at the stone's own word dividers
   const nodes = [], tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); while (tw.nextNode()) nodes.push(tw.currentNode);
   for (const x of nodes) x.replaceWith(...x.data.split(/(?<=·)/).flatMap(w => w.endsWith('·') ? [w, document.createElement('wbr')] : [w]));
-  b.append(n, h, e); li.append(b); $('lines').append(li); b.onclick = () => { $('obj-join').getAttribute('aria-pressed') === 'false' && toggleJoin(); pick(picked === i + 1 ? null : i + 1); };
+  b.append(n, h, e); li.append(b); $('lines').append(li); b.onclick = () => { !$('obj-join').hidden && $('obj-join').getAttribute('aria-pressed') === 'false' && toggleJoin(); pick(picked === i + 1 ? null : i + 1); };
   });
-  for (const id of ['obj-text', 'obj-house', 'obj-sharp', 'obj-join']) $(id).hidden = !d.lines;
+  for (const b of ['text', 'house', 'sharp', 'join', 'orig']) $('obj-' + b).hidden = !d.buttons?.includes(b);
   for (const [q, a] of d.facts) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = q; dd.innerHTML = a; $('facts').append(dt, dd); }
 if (matchMedia('(pointer: coarse)').matches) $('obj-hint').textContent = 'Drag to turn. Pinch to zoom. Two fingers to move.';
   for (const x of d.essays) { const li = document.createElement('li'), a = Object.assign(document.createElement('a'), { textContent: x.text, href: x.url, target: '_blank', rel: 'noopener' }), n = Object.assign(document.createElement('span'), { textContent: x.note }); li.append(a, n); $('essays').append(li); }
@@ -216,6 +242,7 @@ const toggleJoin = () => { const v = $('obj-join').getAttribute('aria-pressed') 
 $('obj-close').onclick = closeArtifact; $('obj-text').onclick = () => panel('text-panel', $('text-panel').hidden); $('obj-facts').onclick = () => panel('facts-panel', $('facts-panel').hidden);
 $('obj-house').onclick = () => { if (picked === 'house') { pick(null); viewer.home(); } else pick('house', true); }; $('obj-home').onclick = () => { pick(null); $('obj-turn').setAttribute('aria-pressed', false); viewer.home(); }; $('obj-join').onclick = toggleJoin;
 $('obj-sharp').onclick = e => { const v = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', v); viewer.sharpen(v); };
+$('obj-orig').onclick = e => { const v = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', v); viewer.original(v); };
 for (const b of document.querySelectorAll('.panel .close')) b.onclick = closePanels;
 
 // ---------------------------------------------------------------- input
@@ -243,9 +270,12 @@ function hits(e) { const can = site?.finds.filter(within) ?? []; if (!can.length
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (mode === 'artifact') { if (!$('text-panel').hidden || !$('facts-panel').hidden) panel('', false); else closeArtifact(); } else if (!$('about').hidden) closePanels(); return; }
   if (e.target.closest?.('button,input,a')) return;
+  if (mode === 'stand' && site.model.walk && ['ArrowUp', 'ArrowDown', 'w', 's'].includes(e.key)) { e.preventDefault(); stride = e.key === 'ArrowUp' || e.key === 'w' ? 1 : -1; return; }
   if (mode === 'flight' && e.code === 'Space') { e.preventDefault(); setPlaying(!playing); } else if (mode === 'flight' && e.key === 'ArrowRight') seek(t + 2); else if (mode === 'flight' && e.key === 'ArrowLeft') seek(t - 2);
   else if (['hub', 'stand', 'above'].includes(mode)) { const a = { ArrowLeft: [30, 0], ArrowRight: [-30, 0], ArrowUp: [0, 30], ArrowDown: [0, -30] }[e.key]; if (a) { e.preventDefault(); turn(...a); hub.vLon = hub.vLat = 0; } else if (e.key === '+' || e.key === '=') zoomBy(0.88); else if (e.key === '-') zoomBy(1 / 0.88); }
 });
+addEventListener('keyup', e => { if (['ArrowUp', 'ArrowDown', 'w', 's'].includes(e.key)) stride = 0; }); addEventListener('blur', () => { stride = 0; });
+for (const [id, d] of [['walk-on', 1], ['walk-back', -1]]) { const b = $(id); b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); stride = d; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => { stride = 0; }; b.oncontextmenu = e => e.preventDefault(); b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stride = d; } }; b.onkeyup = () => { stride = 0; }; }
 new ResizeObserver(() => { W = stage.clientWidth || 1; H = stage.clientHeight || 1; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6)); renderer.setSize(W, H, false); camera.aspect = W / H; dirty = true; if (mode === 'artifact') { camera.setViewOffset(W, H, 0, 0, W, H); still = 4; }
   if (viewer && mode === 'artifact') { viewer.resize(W, H, devicePixelRatio); insets(); } }).observe(stage);
 
@@ -260,7 +290,7 @@ function tick(dt) {
   } else if (mode === 'flight') {
     if (playing) { t += dt; dirty = true; if (t >= site.T) { t = site.T; draw(flightPose(t), life); caption(t); arrive(); return; } }
     if (dirty) { dirty = false; draw(flightPose(t), life); caption(t); $('seek').value = t; }
-  } else if (mode === 'stand') { draw(herePose(), life); if (life - arrived < 9) $('caption').style.opacity = 1 - smooth(5, 7, life - arrived); } else if (mode === 'above') { draw(abovePose(), life); if (life - arrived < 9) $('caption').style.opacity = 1 - smooth(5, 7, life - arrived); }
+  } else if (mode === 'stand') { if (site.model.walk) step(dt); draw(herePose(), life); if (life - arrived < 9) $('caption').style.opacity = 1 - smooth(5, 7, life - arrived); } else if (mode === 'above') { draw(abovePose(), life); if (life - arrived < 9) $('caption').style.opacity = 1 - smooth(5, 7, life - arrived); }
 }
 function frame(n) { const dt = Math.min(0.1, (n - prev) / 1000); prev = n; try { tick(dt); } finally { requestAnimationFrame(frame); } }
 (async () => {
@@ -268,5 +298,5 @@ function frame(n) { const dt = Math.min(0.1, (n - prev) / 1000); prev = n; try {
   const want = sites.find(s => s.id === params.get('site'));
   if (want) { hub.shift = 0; const s = await prepare(want, params.get('era')), at = Number(params.get('t')) || 0; enter(s, Math.min(at, s.T), !params.has('t')); if (params.has('t') && at >= s.T) { draw(flightPose(s.T), 0); caption(s.T); arrive(); } } else setMode('hub');
   $('loading').classList.add('done'); requestAnimationFrame(n => { prev = n; frame(n); });
-  window.app = { sites, prepare, go, enter, seek, home, openArtifact, closeArtifact, switchEra, toStand, toAbove, renderer, camera, hub, look, tick, flightPose, draw, get mode() { return mode; }, get t() { return t; }, get site() { return site; }, get viewer() { return viewer; } }; // for testing
+  window.app = { get along() { return along; }, set stride(v) { stride = v; }, sites, prepare, go, enter, seek, home, openArtifact, closeArtifact, switchEra, toStand, toAbove, renderer, camera, hub, look, tick, flightPose, draw, get mode() { return mode; }, get t() { return t; }, get site() { return site; }, get viewer() { return viewer; } }; // for testing
 })().catch(e => { console.error(e); fail('The page could not load. Please refresh it.'); });

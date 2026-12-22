@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A World of Evidence · Sam Hesman</title>
-<meta name="description" content="Fly from space to Tel Dan, Jericho and Lachish, see each place then and today, and examine what archaeologists found there.">
+<meta name="description" content="Fly from space to Tel Dan, Jericho, Lachish and Hezekiah’s Tunnel, see each place then and today, and examine what archaeologists found there.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#05070d">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -23,6 +23,8 @@
   </section>
   <div id="caption"><h2 id="cap-title"></h2><p id="cap-sub"></p></div>
   <div id="hots"></div>
+  <div id="dark" aria-hidden="true"></div>
+  <div id="walk" hidden><button id="walk-on" aria-label="Walk forward">▲</button><button id="walk-back" aria-label="Walk back">▼</button></div>
   <canvas id="fade" hidden aria-hidden="true"></canvas>
   <div id="eras" role="group" aria-label="Then or today"></div>
   <nav id="controls" aria-label="Journey">
@@ -32,13 +34,13 @@
     <button id="about-btn" aria-expanded="false" aria-controls="about">About</button><button id="full">Full screen</button>
   </nav>
   <section id="about" class="panel" hidden><button class="close" aria-label="Close">Close</button><h2>About this reconstruction</h2><div id="about-body"></div>
-    <p class="credits">Elevation: Mapzen/AWS Terrain Tiles (SRTM and others). Imagery: <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0, recoloured; NASA Blue Marble. Built with Three.js.</p><p class="credits" id="esv-notice" hidden></p></section>
+    <p class="credits">Elevation: Mapzen/AWS Terrain Tiles (SRTM and others). Imagery: <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 &amp; 2017), CC BY 4.0, recoloured; NASA Blue Marble. Tunnel ends and Jerusalem’s buildings: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, ODbL. Built with Three.js.</p><p class="credits" id="esv-notice" hidden></p></section>
   <section id="artifact" hidden aria-label="Examine the find">
     <canvas id="object" tabindex="0" aria-label="The find in three dimensions. Arrow keys turn it, plus and minus zoom."></canvas>
     <header><h2 id="obj-title"></h2><p id="obj-date"></p><p id="obj-meta"></p></header>
     <aside id="text-panel" class="panel" hidden><button class="close">Close</button><h2>The inscription</h2><p class="note">Bright letters survive on the stone. Dim letters are restored by its editors.</p><ol id="lines"></ol><p class="credits" id="obj-credit"></p></aside>
     <aside id="facts-panel" class="panel" hidden><button class="close">Close</button><h2 id="facts-title"></h2><div id="verse"></div><dl id="facts"></dl><h3>Read the scholarship</h3><ul id="essays"></ul><p class="credits" id="facts-credit"></p></aside>
-    <nav id="obj-controls" aria-label="Find"><button id="obj-close">Back to the site</button><button id="obj-text" aria-pressed="false">Read the text</button><button id="obj-house">Find “House of David”</button><button id="obj-turn" aria-pressed="false" hidden>See the inscription</button><button id="obj-facts" aria-pressed="false">Facts</button><button id="obj-sharp" aria-pressed="false">Sharpen</button><button id="obj-join" aria-pressed="true">All fragments</button><button id="obj-home">Reset view</button></nav>
+    <nav id="obj-controls" aria-label="Find"><button id="obj-close">Back to the site</button><button id="obj-text" aria-pressed="false">Read the text</button><button id="obj-house">Find “House of David”</button><button id="obj-turn" aria-pressed="false" hidden>See the inscription</button><button id="obj-facts" aria-pressed="false">Facts</button><button id="obj-sharp" aria-pressed="false">Sharpen</button><button id="obj-join" aria-pressed="true">All fragments</button><button id="obj-orig" aria-pressed="false" hidden>Show the original</button><button id="obj-home">Reset view</button></nav>
     <p id="obj-hint">Drag to turn. Scroll or pinch to zoom. Shift-drag or two fingers to move.</p>
   </section>
   <div id="loading" role="status"><span id="load-text">Loading the Earth</span><span class="track"><i id="bar"></i></span></div>

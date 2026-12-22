@@ -42,7 +42,7 @@ export function viewPose(earth, v, out = pose()) {
 /** pose for someone standing at a spot: yaw is a compass direction, pitch is up or down */
 export function standPose(s, out = pose()) {
   out.pos.set(s.x, s.y, s.z); out.quat.setFromEuler(new THREE.Euler(s.pitch * D, -s.yaw * D, 0, 'YXZ'));
-  out.fov = s.fov ?? 60; out.dist = 60; return out;
+  out.fov = s.fov ?? 60; out.dist = 60; out.inside = s.inside; return out;
 }
 export function blend(a, b, e, out = pose()) {
   out.pos.lerpVectors(a.pos, b.pos, e); out.quat.slerpQuaternions(a.quat, b.quat, e);

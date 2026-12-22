@@ -428,7 +428,7 @@ function partPlants(ctx) {
 // ------------------------------------------------------------------------------------------------ people
 const PT = { body: 0, legL: 1, legR: 2, armL: 3, armR: 4, skirt: 5, scarf: 6, helmet: 7, stone: 8, bow: 9, sling: 10, pick: 11, spear: 12, basket: 13, shield: 14, hair: 15 };
 const FL = { scarf: 1, helmet: 2, stone: 4, bow: 8, sling: 16, pick: 32, spear: 64, basket: 128, shield: 256, hair: 512 }, POSE = { stand: 0, walk: 1, pass: 2, shoot: 3, sling: 4, pick: 5, brace: 6 };
-function figure(fine) {
+export function figure(fine) {
   const S = new Shape(), part = [], tint = [], W = [1, 1, 1], sk = lin('#93633f'), ha = lin('#1f1510'); let P = 0, T = 0; const mark = f => { const a = S.p.length / 3; f(); for (let i = a; i < S.p.length / 3; i++) { part.push(P); tint.push(T); } };
   const loft = (rings, n0, col, small) => { if (small && !fine) return; const n = fine ? Math.max(4, Math.round(n0 * .8)) : Math.max(4, Math.round(n0 * .42)); if (!fine && rings.length > 3) rings = rings.filter((_, k) => k % 2 === 0 || k === rings.length - 1); mark(() => { const id = rings.map(([x, y, z, a, b, c, dx = 0], k) => Array.from({ length: n }, (_, i) => { const f = i / n * 6.28318, q = rings[Math.min(k + 1, rings.length - 1)], o = rings[Math.max(0, k - 1)], sl = ((o[3] + o[4]) - (q[3] + q[4])) / 2 / (Math.abs(q[1] - o[1]) || .02) * Math.sign(q[1] - o[1] || 1), nx = Math.cos(f) / (a || .01), nz = Math.sin(f) / (b || .01), l = Math.hypot(nx, nz), m = Math.hypot(1, sl); return S.v([x + Math.cos(f) * a, y, z + Math.sin(f) * b], [nx / l / m, sl / m, nz / l / m], c || col || W); })), up = rings[rings.length - 1][1] > rings[0][1]; for (let k = 1; k < rings.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = id[k - 1][i], b = id[k][i], c = id[k][j], d = id[k - 1][j]; if (up) S.i.push(a, b, c, a, c, d); else S.i.push(a, c, b, a, d, c); } }); };
   const bar = (a, b, w, h, c) => mark(() => { if (fine) return S.bar(a, b, w, h, c); const up = Math.abs(b[1] - a[1]) > Math.abs(b[2] - a[2]), k = w * 1.2, o = up ? [k, 0, 0] : [0, k, 0], m = (p, q) => p.map((v, i) => v + o[i] * q); S.quad(m(a, -.5), m(a, .5), m(b, .5), m(b, -.5), c, up ? [0, 0, 1] : [1, 0, 0]); }), set = (p, t) => { P = PT[p]; T = t; };
@@ -450,7 +450,7 @@ function figure(fine) {
   set('shield', 3); mark(() => { const a = S.p.length; S.turn(0, 0, 0, [[.36, 0], [.34, .03], [.12, .05], [.1, .09], [0, .1]], fine ? 12 : 7, [[.7, .7, .7], W, W, [1.3, 1.25, 1.1], [1.3, 1.25, 1.1]]); for (let i = a; i < S.p.length; i += 3) { const [x, y, z] = S.p.slice(i, i + 3), [nx, ny, nz] = S.n.slice(i, i + 3); S.p[i] = x + .26; S.p[i + 1] = 1.12 - z; S.p[i + 2] = y + .36; S.n[i] = nx; S.n[i + 1] = -nz; S.n[i + 2] = ny; } });
   const g = S.geometry(); g.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1)); g.setAttribute('aTint', new THREE.Float32BufferAttribute(tint, 1)); return g;
 }
-const FIG = `attribute float aPart,aTint; attribute vec4 aA,aB; attribute vec3 aTwo; uniform float uTime;
+export const FIG = `attribute float aPart,aTint; attribute vec4 aA,aB; attribute vec3 aTwo; uniform float uTime;
   void sw(inout vec3 p,inout vec3 n,vec2 v,float a){ float c=cos(a),s=sin(a); vec2 q=p.yz-v; p.yz=v+vec2(q.x*c+q.y*s,-q.x*s+q.y*c); n.yz=vec2(n.y*c+n.z*s,-n.y*s+n.z*c); }
   void ty(inout vec3 p,inout vec3 n,vec2 v,float a){ float c=cos(a),s=sin(a); vec2 q=p.xz-v; p.xz=v+vec2(q.x*c+q.y*s,-q.x*s+q.y*c); n.xz=vec2(n.x*c+n.z*s,-n.x*s+n.z*c); }
   bool has(float b){ return mod(floor(aB.x/b),2.)>.5; }
@@ -460,17 +460,19 @@ const FIG = `attribute float aPart,aTint; attribute vec4 aA,aB; attribute vec3 a
     if(gone){ p=vec3(0.,1.1,0.); return; }
     if(part==5.) p.y=.92-(.92-p.y)*aB.w;
     float walk=k==1?aA.w:0.;
-    if(part==1.||part==2.||part==5.){ float w=part==1.?1.:part==2.?0.:smoothstep(-.12,.12,p.x),m=part==5.?.7:1.,st=k==3||k==4||k==5||k==6?.26:k==2?.06:.03; float hip=mix(-s,s,w)*walk*m+(k==1?0.:mix(-st,st,w)*m),kn=mix(max(0.,-cos(ph)),max(0.,cos(ph)),w)*walk*1.7*m; if(p.y<.49) sw(p,n,vec2(.49,0.),-kn); sw(p,n,vec2(.88,0.),hip); }
+    if(part==1.||part==2.||part==5.){ float w=part==1.?1.:part==2.?0.:smoothstep(-.12,.12,p.x),m=part==5.?.7:1.,st=k==3||k==4||k==5||k==6||k==7?.26:k==2?.06:.03; float hip=mix(-s,s,w)*walk*m+(k==1?0.:mix(-st,st,w)*m),kn=mix(max(0.,-cos(ph)),max(0.,cos(ph)),w)*walk*1.7*m; if(p.y<.49) sw(p,n,vec2(.49,0.),-kn); sw(p,n,vec2(.88,0.),hip); }
     if(part==3.||part==4.){ float a=(L?-s:s)*walk*.85+.06,e=.2+walk*.4; bool lo=p.y<1.09;
       if(k==0){ a+=.03*idle; e+=.12; if(!L&&has(64.)){a=.55;e=.75;} if(L&&has(256.)){a=.2;e=1.2;} }
       if(k==1&&!L&&has(128.)){ a=2.5; e=.9; }
       if(k==2){ a=.62; e=.75; } if(k==3){ float dr=smoothstep(-.6,.2,s); a=L?1.62:1.15+.3*dr; e=L?.04:1.9*dr+.5; } if(k==4){ a=L?.7:2.75; e=L?.5:.12; }
-      if(k==5){ a=1.35+1.05*s; e=.35; } if(k==6){ a=1.2; e=.3; }
-      if(lo) sw(p,n,vec2(1.09,0.),e); sw(p,n,vec2(1.35,0.),a); if(k==2||k==5) p.x*=mix(1.,.55,smoothstep(1.12,.82,position.y)); }
+      if(k==5){ a=1.35+1.05*s; e=.35; } if(k==6){ a=1.2; e=.3; } if(k==7){ a=1.05+.45*s; e=.6; } if(k==8&&!L){ a=.75; e=.95; }
+      if(lo) sw(p,n,vec2(1.09,0.),e); sw(p,n,vec2(1.35,0.),a); if(k==2||k==5||k==7) p.x*=mix(1.,.55,smoothstep(1.12,.82,position.y)); }
     if(part==10.) ty(p,n,vec2(-.2,.1),uTime*9.+aA.y);
-    if(part==11.&&k==5) sw(p,n,vec2(1.35,0.),.55+1.05*s);
+    if(part==11.&&k==5) sw(p,n,vec2(1.35,0.),.55+1.05*s); if(part==11.&&k==7) sw(p,n,vec2(1.35,0.),.25+.45*s);
     bool up=part!=1.&&part!=2.&&part!=5.;
     if(k==5&&up) sw(p,n,vec2(.92,0.),-.42+.3*s); // bending to the work
+    if(k==7&&up) sw(p,n,vec2(.92,0.),-.30+.16*s);   // a hewer in a low passage
+
     if(k==2&&up){ sw(p,n,vec2(.92,0.),-.14); ty(p,n,vec2(0.),aA.w*s*1.05); }
     if(k==0&&up) p.x+=.012*idle*(p.y-.8);
     if(k==1) p.y+=.02*abs(cos(ph)); if(k==2&&!up) ty(p,n,vec2(0.),aA.w*s*.25);

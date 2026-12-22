@@ -5,7 +5,7 @@ import { clamp, smooth } from './flight.js';
 const m4 = new THREE.Matrix4(), quat = new THREE.Quaternion();
 
 export async function loadStele(data, aniso) {
-  const [meta, bin, map] = await Promise.all([fetch(asset(data.json)).then(r => r.json()), fetch(asset(data.bin)).then(r => r.arrayBuffer()), loadTexture(data.img, aniso)]);
+  const [meta, bin, map, map2] = await Promise.all([fetch(asset(data.json)).then(r => r.json()), fetch(asset(data.bin)).then(r => r.arrayBuffer()), loadTexture(data.img, aniso), data.img2 ? loadTexture(data.img2, aniso) : null]);
   const arr = ([o, n], T) => new T(bin.slice(o, o + n * 4));
   const frags = {};
   for (const [k, f] of Object.entries(meta.frags)) {
@@ -13,13 +13,16 @@ export async function loadStele(data, aniso) {
     const body = new THREE.BufferGeometry(); body.setAttribute('position', new THREE.BufferAttribute(arr(f.bodyPos, Float32Array), 3)); body.setIndex(new THREE.BufferAttribute(arr(f.bodyIdx, Uint32Array), 1)); body.computeVertexNormals();
     frags[k] = { front, body };
   }
-  return { meta, frags, map };
+  return { meta, frags, map, map2: map2 ?? map };
 }
 const rock = `
   float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
   float n31(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
-  vec3 basalt(vec3 p){ float a=n31(p*60.)*.5+n31(p*190.)*.3+n31(p*700.)*.2; float pit=smoothstep(.70,.80,n31(p*420.)); return mix(vec3(.050,.038,.029),vec3(.200,.150,.105),a*a*1.35)*(1.-pit*.55); }`;
+  vec3 basalt(vec3 p){ float a=n31(p*60.)*.5+n31(p*190.)*.3+n31(p*700.)*.2; float pit=smoothstep(.70,.80,n31(p*420.)); return mix(vec3(.050,.038,.029),vec3(.200,.150,.105),a*a*1.35)*(1.-pit*.55); }
+  vec3 limestone(vec3 p){ float a=n31(p*40.)*.5+n31(p*150.)*.3+n31(p*620.)*.2; return mix(vec3(.30,.21,.13),vec3(.62,.50,.36),a); }`;
 
+/** an inscribed stone in a scene that brings its own light */
+export function stoneInPlace(stele, mats) { const g = new THREE.Group(), f = stele.frags.A, b = new THREE.Box3().setFromObject(new THREE.Mesh(f.front)); g.add(new THREE.Mesh(f.front, mats.front), new THREE.Mesh(f.body, mats.body)); g.userData.size = [b.max.x - b.min.x, b.max.y - b.min.y, 0.02]; return objectInPlace(g, 0.42, true); }
 /** fragment A as an ordinary lit object, for the wall where it was found */
 export function steleInPlace(stele) {
   const g = new THREE.Group(), f = stele.frags.A;
@@ -40,12 +43,12 @@ export function steleInPlace(stele) {
 }
 
 /** any other find: the object itself, plus a glow that follows its outline (the object marks its pixels in the stencil, the glow skips them) */
-export function objectInPlace(object) {
+export function objectInPlace(object, reach = 0.75, flat = false) {
   const g = new THREE.Group(), hit = [], [w, h, d] = object.userData.size; g.add(object);
   object.traverse(o => { if (!o.isMesh) return; hit.push(o); for (const m of [o.material].flat()) Object.assign(m, { stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }); });
-  const s = new THREE.Vector2(Math.max(w, d * 0.7) / 2, h / 2), m = Math.max(0.05, Math.max(s.x, s.y) * 0.75);
+  const s = new THREE.Vector2(Math.max(w, d * 0.7) / 2, h / 2), m = Math.max(0.05, Math.max(s.x, s.y) * reach);
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, uniforms: { t: { value: 0 }, s: { value: s }, m: { value: m } },
-    vertexShader: 'varying vec2 q; uniform vec2 s; uniform float m; void main(){ q=position.xy*(s+m); vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.); c.xy+=q; gl_Position=projectionMatrix*c; }',
+    vertexShader: `varying vec2 q; uniform vec2 s; uniform float m; void main(){ q=position.xy*(s+m); vec4 c=modelViewMatrix*vec4(${flat ? 'q,.004' : '0.,0.,0.'},1.); ${flat ? '' : 'c.xy+=q;'} gl_Position=projectionMatrix*c; }`,
     fragmentShader: 'varying vec2 q; uniform vec2 s; uniform float m,t; void main(){ vec2 a=s*.55,e=max(abs(q)-a,0.); float r=length(e/(s-a+m)); float k=smoothstep(1.,0.,r); k*=.35+.65*k; gl_FragColor=vec4(1.,mix(.55,.80,k*k),mix(.10,.42,k*k),min(1.,k*1.15)*(.72+.26*sin(t*2.4))); }' }));
   halo.frustumCulled = false; halo.renderOrder = 20; g.add(halo); g.userData = { halo, hit, size: [w, h, d] };
   return g;
@@ -60,14 +63,14 @@ export class ArtifactViewer {
     const key = new THREE.DirectionalLight(0xfff1dc, 3.9), rim = new THREE.DirectionalLight(0xbcd4ff, 1.1), c = key.shadow.camera; key.position.set(-0.9, 1.15, 1.2); rim.position.set(1, 0.5, -0.8);
     key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(c, { left: -0.3, right: 0.3, top: 0.3, bottom: -0.3, near: 1, far: 2.6 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.0006;
     this.scene.add(key, rim, new THREE.HemisphereLight(0xdfe6f2, 0x7a6a56, 1.35));
-    this.s = { yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, z: 1, on: 0, sharp: 0, join: 0 }; this.goal = { ...this.s }; this.line = null; this.inset = { l: 0, r: 0, t: 0, b: 0 };
+    this.s = { yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, z: 1, on: 0, sharp: 0, join: 0, orig: 0 }; this.goal = { ...this.s }; this.line = null; this.inset = { l: 0, r: 0, t: 0, b: 0 };
     this.open = 0; this.running = false; this.cache = new Map(); this.bind(canvas);
   }
   /** choose what to examine: { stele } or { object }. Objects are brought to a common size, so a scarab fills the view as a jar does. */
   load(id, { stele, object }) {
     if (!this.cache.has(id)) {
       const group = new THREE.Group(); let item;
-      if (stele) item = { group, stele, ...this.steleParts(stele, group), size: [0.243, 0.328, 0], view: [0, 0], k: 1, pan: [-0.26, 0.16, 0.19] };
+      if (stele) item = { group, stele, ...this.steleParts(stele, group), ...(stele.meta.stone === 'limestone' ? { size: [0.72, 0.332, 0], pan: [-0.36, 0.36, 0.2] } : { size: [0.243, 0.328, 0], pan: [-0.26, 0.16, 0.19] }), view: [0, 0], k: 1 };
       else { const o = object.clone(), [w, h, d] = object.userData.size, k = 0.31 / Math.max(w, h), z = object.userData; group.add(o); group.scale.setScalar(k); item = { group, size: [w * k, h * k, d * k], view: z.view ?? [0, 0], k, pan: [-0.2, 0.2, 0.2] }; }
       this.cache.set(id, item);
     }
@@ -75,21 +78,21 @@ export class ArtifactViewer {
   }
   steleParts(stele, group) {
     const { meta } = stele;
-    const U = { map: { value: stele.map }, uLine: { value: Array.from({ length: 6 }, () => new THREE.Vector4(9, 9, 9, 9)) }, uOn: { value: 0 }, uHalf: { value: 0.0145 }, uSharp: { value: 0 }, uAspect: { value: meta.size[0] / meta.size[1] }, uTexel: { value: new THREE.Vector2(1 / meta.size[0], 1 / meta.size[1]) } };
+    const stone = meta.stone ?? 'basalt', U = { map: { value: stele.map }, map2: { value: stele.map2 }, uOrig: { value: 0 }, uLine: { value: Array.from({ length: 6 }, () => new THREE.Vector4(9, 9, 9, 9)) }, uOn: { value: 0 }, uHalf: { value: 0.0145 }, uSharp: { value: 0 }, uAspect: { value: meta.size[0] / meta.size[1] }, uTexel: { value: new THREE.Vector2(1 / meta.size[0], 1 / meta.size[1]) } };
     const vs = 'varying vec2 vUv; varying vec3 vN,vO,vV; void main(){ vUv=uv; vO=position; vN=normalMatrix*normal; vec4 m=modelViewMatrix*vec4(position,1.); vV=-m.xyz; gl_Position=projectionMatrix*m; }';
     // Seen square-on the photograph is shown exactly as taken; turning the stone adds only a gentle change of light.
     const light = 'vec3 N=normalize(vN),V=normalize(vV); vec3 L=normalize(vec3(-.45,.62,.65));';
-    const front = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: `varying vec2 vUv; varying vec3 vN,vO,vV; uniform sampler2D map; uniform vec4 uLine[6]; uniform float uOn,uHalf,uSharp,uAspect; uniform vec2 uTexel;
+    const front = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: `varying vec2 vUv; varying vec3 vN,vO,vV; uniform sampler2D map,map2; uniform float uOrig; uniform vec4 uLine[6]; uniform float uOn,uHalf,uSharp,uAspect; uniform vec2 uTexel;
       float seg(vec2 p,vec4 s){ vec2 k=vec2(uAspect,1.),a=s.xy*k,b=s.zw*k; p*=k; vec2 d=b-a; float t=clamp(dot(p-a,d)/dot(d,d),0.,1.); return length(p-a-d*t); }
-      void main(){ ${light} vec3 c=texture2D(map,vUv).rgb;
-        if(uSharp>0.){ vec3 lo=vec3(0.); for(int i=0;i<12;i++){ float a=float(i)*.5236; lo+=textureLod(map,vUv+vec2(cos(a),sin(a))*uTexel*(i%2==0?16.:34.),3.5).rgb; } lo/=12.; const vec3 w=vec3(.3,.59,.11); float a=dot(lo,w),b=dot(c,w); c=clamp(c*mix(1.,max(a*1.15+.02+(b-a)*2.4,.004)/max(b,.004),uSharp),0.,1.); }
+      void main(){ ${light} vec3 c=mix(texture2D(map,vUv).rgb,texture2D(map2,vUv).rgb,uOrig);
+        if(uSharp>0.){ vec3 lo=vec3(0.); for(int i=0;i<12;i++){ float a=float(i)*.5236; vec2 o=vUv+vec2(cos(a),sin(a))*uTexel*(i%2==0?16.:34.); lo+=mix(textureLod(map,o,3.5).rgb,textureLod(map2,o,3.5).rgb,uOrig); } lo/=12.; const vec3 w=vec3(.3,.59,.11); float a=dot(lo,w),b=dot(c,w); c=clamp(c*mix(1.,max(a*1.15+.02+(b-a)*2.4,.004)/max(b,.004),uSharp),0.,1.); }
         float flatN=dot(vec3(0.,0.,1.),L); float s=1.+.55*(dot(N,L)-flatN); vec3 Fz=normalize(normalMatrixZ()); s=1.+.45*(dot(Fz,L)-flatN); c*=clamp(s,.45,1.35);
         if(uOn>0.){ float d=9.; for(int i=0;i<6;i++) d=min(d,seg(vUv,uLine[i])); float k=1.-smoothstep(uHalf,uHalf+.004,d); c*=mix(1.,mix(.36,1.22,k),uOn); }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`.replace('void main(){', 'uniform vec3 uFz; vec3 normalMatrixZ(){ return uFz; }\nvoid main(){') });
     U.uFz = { value: new THREE.Vector3(0, 0, 1) };
-    const body = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: `varying vec3 vN,vO,vV; uniform float uOn; ${rock} void main(){ ${light} float e=n31(vO*230.)-.5,f=n31(vO*230.+9.)-.5; N=normalize(N+vec3(e,f,0.)*.5); vec3 c=basalt(vO)*(.40+1.15*max(dot(N,L),0.))*mix(1.,.4,uOn); gl_FragColor=vec4(c,1.);
+    const body = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: `varying vec3 vN,vO,vV; uniform float uOn; ${rock} void main(){ ${light} float e=n31(vO*230.)-.5,f=n31(vO*230.+9.)-.5; N=normalize(N+vec3(e,f,0.)*.5); vec3 c=${stone}(vO)*(.40+1.15*max(dot(N,L),0.))*mix(1.,.4,uOn); gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
       }` });
     const parts = {};
@@ -101,20 +104,22 @@ export class ArtifactViewer {
   }
   /** distance at which everything fits */
   fit() { const [a0, b0, sz] = this.item.size, q = Math.abs(Math.sin(this.s.roll)), sx = a0 + (b0 - a0) * q, sy = b0 + (a0 - b0) * q, w = this.goal.join ? 0.40 : (sx + sz * 0.25) * 1.19, h = (sy + sz * 0.25) * 1.19, a = this.W * (1 - this.inset.l - this.inset.r) / (this.H * (1 - this.inset.t - this.inset.b)), t = TAN * 2 * (1 - this.inset.t - this.inset.b); return Math.max(h / t, w / (t * a)); }
-  home() { Object.assign(this.goal, { yaw: this.item.view[0], pitch: this.item.view[1], roll: 0, x: this.goal.join ? -0.062 : 0, y: 0, z: 1 }); this.wake(); }
+  home() { Object.assign(this.goal, { yaw: this.item.view[0], pitch: this.item.view[1], roll: 0, x: this.goal.join ? -0.062 : 0, y: this.wide() ? -0.055 : 0, z: this.wide() ? 1.1 : 1 }); this.wake(); }
+  wide() { return this.item.size[0] > 0.5 && this.W > this.H && !this.inset.l && !this.inset.r; }   // a broad stone sits a little higher, clear of its title
   resize(W, H, dpr) { this.W = W; this.H = H; this.renderer.setPixelRatio(Math.min(dpr, 2)); this.renderer.setSize(W, H, false); this.camera.aspect = W / H; this.wake(); }
   setInset(i) { this.inset = i; this.wake(); }
   showLine(n, zoom) {
     const { U, lineOf, at } = this.item; if (!U) return; this.line = n; this.goal.on = n ? 1 : 0;
-    if (n) { lineOf(n).forEach((s, i) => U.uLine.value[i].set(...s)); U.uHalf.value = n === 'house' ? 0.021 : 0.0185; }
+    if (n) { lineOf(n).forEach((s, i) => U.uLine.value[i].set(...s)); U.uHalf.value = this.item.stele.meta.half ?? (n === 'house' ? 0.021 : 0.0185); }
     if (n && zoom) { const [a, b, c, d] = lineOf(n)[0], p = at((a + c) / 2, (b + d) / 2); Object.assign(this.goal, { yaw: 0, pitch: 0, x: p.x, y: p.y, z: n === 'house' ? 0.30 : 0.55 }); }
     this.wake();
   }
   /** show the underside, laid on its long side */
   turnOver(v) { this.home(); if (v) Object.assign(this.goal, { yaw: Math.PI, roll: Math.PI / 2, y: -0.022, z: 1.16 }); this.wake(); }
   sharpen(v) { this.goal.sharp = v ? 1 : 0; this.wake(); }
+  original(v) { this.goal.orig = v ? 1 : 0; this.wake(); }
   join(v) { this.goal.join = v ? 1 : 0; this.home(); }
-  start(from) { cancelAnimationFrame(this.raf); this.raf = 0; this.from = from; this.open = 0; this.opening = 1; Object.assign(this.s, { yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, z: 1, on: 0, sharp: 0, join: 0 }); Object.assign(this.goal, this.s); this.home(); this.showLine(null); this.running = true; this.last = performance.now(); this.wake(); }
+  start(from) { cancelAnimationFrame(this.raf); this.raf = 0; this.from = from; this.open = 0; this.opening = 1; Object.assign(this.s, { yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, z: 1, on: 0, sharp: 0, join: 0, orig: 0 }); Object.assign(this.goal, this.s); this.home(); this.showLine(null); this.running = true; this.last = performance.now(); this.wake(); }
   stop(done) { this.opening = -1; this.done = done; this.goal.join = 0; this.showLine(null); this.home(); this.goal.yaw = Math.round(this.s.yaw / 6.28318) * 6.28318 + this.item.view[0]; }
   wake() { if (this.running && !this.raf) this.raf = requestAnimationFrame(t => this.frame(t)); }
   frame(now) {
@@ -130,8 +135,8 @@ export class ArtifactViewer {
     const R = m4.makeRotationFromEuler(this.root.rotation).elements, F = Math.hypot(...it.size.map((v, i) => v / 2 * R[i * 4 + 2]));
     // rise from where it sat on screen to the middle of the view
     if (e < 1 && this.from) { const f = this.from, h = 2 * (D + F) * TAN, k = f.size / (it.size[1] / h); this.root.scale.setScalar(k + (1 - k) * e); this.root.position.set(((f.x - 0.5) * h * cam.aspect + s.x) * (1 - e), ((0.5 - f.y) * h + s.y) * (1 - e), 0); this.root.quaternion.slerpQuaternions(f.quat, quat.copy(this.root.quaternion), e); }
-    const j = s.join; if (it.parts) for (const k of ['B1', 'B2']) { const p = it.parts[k]; p.visible = j > 0.004; p.position.set(-(1 - j) * 0.22, (k === 'B1' ? 1 : -1) * (1 - j) * 0.05, (1 - j) * 0.06); p.rotation.z = (1 - j) * (k === 'B1' ? 0.35 : -0.35); }
-    if (it.U) { it.U.uOn.value = s.on; it.U.uSharp.value = s.sharp; it.U.uFz.value.set(0, 0, 1).applyQuaternion(this.root.quaternion); }
+    const j = s.join; if (it.parts) for (const k of ['B1', 'B2']) { const p = it.parts[k]; if (!p) continue; p.visible = j > 0.004; p.position.set(-(1 - j) * 0.22, (k === 'B1' ? 1 : -1) * (1 - j) * 0.05, (1 - j) * 0.06); p.rotation.z = (1 - j) * (k === 'B1' ? 0.35 : -0.35); }
+    if (it.U) { it.U.uOn.value = s.on; it.U.uSharp.value = s.sharp; it.U.uOrig.value = s.orig; it.U.uFz.value.set(0, 0, 1).applyQuaternion(this.root.quaternion); }
     const sx = (this.inset.l - this.inset.r) / 2, sy = (this.inset.t - this.inset.b) / 2;
     cam.position.set(s.x, s.y, D + F); cam.lookAt(s.x, s.y, 0); cam.setViewOffset(this.W, this.H, -sx * this.W * e, -sy * this.H * e, this.W, this.H);
     this.renderer.render(this.scene, cam);
