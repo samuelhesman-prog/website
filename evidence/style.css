@@ -39,6 +39,8 @@ h1,h2{font-family:var(--serif);font-weight:400;margin:0;text-wrap:balance}
 #eras button{font:400 18px/1.15 var(--serif);padding:9px 16px;text-align:left}#eras button:first-child:not(:last-child){border-radius:4px 0 0 4px}#eras button+button{border-radius:0 4px 4px 0;border-left:0}#eras small{display:block;font:13px/1.3 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;margin-top:2px}
 #stage:not([data-mode=stand],[data-mode=above]) #eras{opacity:0;visibility:hidden}
 #fade{position:absolute;inset:0;pointer-events:none;opacity:1;transition:opacity 1.1s}#fade.out{opacity:0}
+#dark{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#walk{position:absolute;right:var(--side);bottom:86px;display:grid;gap:8px;touch-action:none}#walk button{width:58px;height:52px;padding:0;font-size:18px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#stage:not([data-mode=stand]) #walk{opacity:0;visibility:hidden}
 #views .has::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:8px}
 #verse{border-left:2px solid var(--accent);padding:2px 0 2px 14px;margin:4px 0 14px}#verse blockquote{margin:0 0 4px;font:400 19px/1.45 var(--serif)}#verse p{margin:0;font-size:14.5px}
 .panel{position:absolute;background:#0e1119f2;border:1px solid #f6f0e433;border-radius:6px;padding:18px 20px;overflow:auto;overscroll-behavior:contain}
@@ -64,5 +66,6 @@ h1,h2{font-family:var(--serif);font-weight:400;margin:0;text-wrap:balance}
  #hub{top:auto;bottom:18px;transform:none;width:auto;right:var(--side)}#hub h1{font-size:34px}#hub p{margin:6px 0 10px}#places button{padding:9px 4px}
  #eras{top:12px}#eras button{padding:7px 11px;font-size:16px}#full{display:none}#controls{flex-wrap:wrap;gap:8px}#controls input{min-width:120px}#caption{bottom:112px}#views{flex-wrap:wrap}button{padding:7px 10px}
  #text-panel,#facts-panel{top:auto;bottom:158px;left:10px;right:10px;width:auto;max-height:42%}#lines .h{font-size:19px}#artifact header{top:14px;bottom:auto;max-width:90vw}#artifact header h2{font-size:28px}#obj-hint{bottom:150px;left:var(--side);right:auto}#stage:is([data-mode=stand],[data-mode=above]) #caption{bottom:204px}#obj-close{margin:0}
+ #walk{bottom:auto;top:46%}
 }
 @media(prefers-reduced-motion:reduce){#fade,#view,#hub,#loading{transition:none}}

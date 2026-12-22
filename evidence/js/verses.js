@@ -9,6 +9,8 @@ export const verses = {
   '2 Kings 18:13–14': 'In the fourteenth year of King Hezekiah, Sennacherib king of Assyria came up against all the fortified cities of Judah and took them. And Hezekiah king of Judah sent to the king of Assyria at Lachish, saying, “I have done wrong; withdraw from me. Whatever you impose on me I will bear.” And the king of Assyria required of Hezekiah king of Judah three hundred talents of silver and thirty talents of gold.',
   '2 Chronicles 32:9': 'After this, Sennacherib king of Assyria, who was besieging Lachish with all his forces, sent his servants to Jerusalem to Hezekiah king of Judah and to all the people of Judah who were in Jerusalem, saying,',
   '2 Chronicles 26:14': 'And Uzziah prepared for all the army shields, spears, helmets, coats of mail, bows, and stones for slinging.',
+  // Hezekiah's Tunnel
+  '2 Kings 20:20': 'The rest of the deeds of Hezekiah and all his might and how he made the pool and the conduit and brought water into the city, are they not written in the Book of the Chronicles of the Kings of Judah?',
   // Tel Dan
   '2 Kings 8:28': 'He went with Joram the son of Ahab to make war against Hazael king of Syria at Ramoth-gilead, and the Syrians wounded Joram.',
 };

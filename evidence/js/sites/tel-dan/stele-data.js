@@ -4,7 +4,7 @@ export default {
   short: 'the stele', verse: '2 Kings 8:28',
   date: '9th century BCE',
   meta: 'Basalt · Old Aramaic · Israel Museum, Jerusalem',
-  bin: 'tel-dan/stele.bin', json: 'tel-dan/stele.json', img: 'tel-dan/stele.jpg',
+  bin: 'tel-dan/stele.bin', json: 'tel-dan/stele.json', img: 'tel-dan/stele.jpg', buttons: ['text', 'house', 'sharp', 'join'],
   // consonants, right to left; dots are the word dividers cut in the stone
   lines: [
     ['[א]{מר·ע}[…]{וגזר}[…]', '[…] and cut […]'],
