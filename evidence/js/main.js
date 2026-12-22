@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadEarth } from './earth.js';
+import { loadEarth, pace, breathe } from './earth.js';
 import { makeFlight, viewPose, standPose, blend, pose, clamp, smooth } from './flight.js';
 import { steleInPlace, stoneInPlace, objectInPlace, loadStele, ArtifactViewer } from './artifact.js';
 import { verses, esvLink, esvNotice } from './verses.js';
@@ -31,7 +31,7 @@ function prepare(def, eraId) {
   const era = eraOf(def, eraId), id = def.id + '/' + era.id;
   if (!loaded.has(id)) loaded.set(id, (async () => {
     const earth = await loadEarth({ terrain: era.terrain, renderer });
-    let model = { group: new THREE.Group(), update() {} };
+    await breathe(); let model = { group: new THREE.Group(), update() {} };
     try { model = (await era.model(earth.groundAt)); } catch (e) { console.error(id + ': model failed; showing terrain only', e); }
     const s = { def, era, id, earth, model, fly: makeFlight(def.keys), t: 0, group: new THREE.Group() }; s.group.add(earth.group, model.group);
     s.T1 = def.keys.at(-1).t; s.T = s.T1 + def.landing; if (model.clearRadius) earth.setClear(model.clearRadius);
@@ -114,13 +114,38 @@ const hubView = () => ({ lon: hub.lon, lat: hub.lat, h: 0, dist: hub.dist, headi
 
 // ---------------------------------------------------------------- moving between places
 let playing = false, t = 0, standing = null, look = { yaw: 0, pitch: 0, fov: 60 }, orbit = { heading: 0, pitch: 0, zoom: 1 }, high = 0, life = 0, glide = null, seq = 0;
+// ---- getting a place onto the graphics card, a little in each frame, while something else is on screen
+const jobs = [];
+function work() { const a = performance.now(); let n = 0; while (jobs.length && n++ < 4 && performance.now() - a < 3) jobs.shift()(); dirty = true; }
+const job = f => new Promise((ok, no) => jobs.push(() => { try { ok(f()); } catch (e) { no(e); } }));
+function warm(s) {
+  return s.warming ??= (async () => {
+    const meshes = [], maps = new Set(); s.group.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isLine && !o.isSprite) return; meshes.push(o); for (const m of [o.material].flat()) for (const v of [...Object.values(m), ...Object.values(m.uniforms ?? {}).map(u => u?.value)].flat()) if (v?.isTexture && !v.isRenderTargetTexture && v.image) maps.add(v); });
+    await Promise.all([...maps].map(t => t.image.decode?.().catch(() => {})));
+    const lit = f => { const was = sun.castShadow; sun.castShadow = true; try { return f(); } finally { sun.castShadow = was; } };
+    for (const t of maps) await job(() => renderer.initTexture(t));
+    for (const o of meshes) await job(() => lit(() => renderer.compile(o, camera, scene)));
+    await lit(() => renderer.compileAsync(s.group, camera, scene));
+    for (const o of meshes) await job(() => lit(() => {   // draw it once into a corner; the real picture is drawn over it in the same frame
+      const up = [], cull = o.frustumCulled, on = s.group.parent; for (let q = o; q; q = q.parent) { up.push([q, q.visible]); q.visible = true; if (q === s.group) break; }
+      for (const q of meshes) q.layers.set(q === o ? 0 : 7); o.frustumCulled = false; const others = [globe.group, site?.group].filter(g => g && g !== s.group).map(g => [g, g.visible]); for (const [g] of others) g.visible = false; if (!on) scene.add(s.group);
+      try { renderer.shadowMap.needsUpdate = true; renderer.setViewport(0, 0, 4, 4); renderer.render(scene, camera); } finally { renderer.setViewport(0, 0, W, H); if (!on) scene.remove(s.group); for (const [g, v] of others) g.visible = v; for (const [q, v] of up) q.visible = v; for (const q of meshes) q.layers.set(0); o.frustumCulled = cull; shadowKey = ''; }
+    }));
+    s.warm = true; return s;
+  })();
+}
+let speedUp = 1;   // the flight's clock starts at the pace the globe was turning with
 async function go(def) {
-  if (mode !== 'hub') return; const my = ++seq; setMode('leaving'); hub.hover = false; const a = { ...hub }, start = def.keys[0], dl = ((start.lon - a.lon + 540) % 360) - 180, t0 = performance.now(), dur = calm ? 1 : 2200 + Math.abs(dl) * 14;
-  let ready = null, err = null; prepare(def).then(s => ready = s, e => err = e);
-  glide = time => { // turn the globe to face the place while its landscape loads
-    const u = clamp((time - t0) / dur), e = u * u * (3 - 2 * u); hub.lon = a.lon + dl * e; hub.lat = a.lat + (start.lat - a.lat) * e; hub.dist = Math.exp(Math.log(a.dist) * (1 - e) + Math.log(start.dist) * e); hub.shift = 1 - e; draw(viewPose(globe, hubView()));
+  if (mode !== 'hub') return; const my = ++seq; setMode('leaving'); hub.hover = false; pace.slice = 6;
+  const a = { ...hub }, start = def.keys[0], fly = makeFlight(def.keys), dl = ((start.lon - a.lon + 540) % 360) - 180, dur = calm ? 0.001 : 2.2 + Math.abs(dl) * 0.014, next = fly(0.02);
+  let ready = null, err = null, u = 0, rate = 0.35, prev = performance.now(); prepare(def).then(warm).then(s => ready = s, e => err = e);
+  const slope = (x, y) => (y - x) / 0.02 * dur, ease = (from, to, m) => { const q = u * u, c = q * u; return from + (to - from) * (3 * q - 2 * c) + (c - q) * m; };   // arrives with the speed at which the flight sets off
+  glide = time => { // turn the globe to face the place while its landscape loads; if that takes long, slow down but never stand still
+    const dt = Math.min(0.05, (time - prev) / 1000); prev = time; const want = ready ? 1 : clamp((0.985 - u) / 0.45); rate += (want - rate) * (1 - Math.exp(-dt * 5)); u = Math.min(ready ? 1 : 0.985, u + dt / dur * rate);
+    hub.lon = ease(a.lon, a.lon + dl, slope(start.lon, next.lon)); hub.lat = ease(a.lat, start.lat, slope(start.lat, next.lat)); hub.dist = Math.exp(ease(Math.log(a.dist), Math.log(start.dist), slope(Math.log(start.dist), Math.log(next.dist)))); hub.shift = 1 - u * u * (3 - 2 * u); draw(viewPose(globe, hubView()));
+    const wait = $('wait'); if (!ready && u > 0.9) wait.textContent = `Loading ${def.name}…`; wait.style.opacity = ready || err ? 0 : smooth(0.9, 0.97, u);
     if (err) { console.error(err); glide = null; hub.shift = 1; setMode('hub'); $('hub').querySelector('p').textContent = `${def.name} could not load. Check your connection and choose it again.`; return; }
-    if (u === 1 && ready && my === seq) { glide = null; hub.shift = 0; enter(ready, 0); }
+    if (u === 1 && ready && my === seq) { glide = null; hub.shift = 0; speedUp = rate; enter(ready, 0); }
   };
 }
 function enter(s, at = 0, play = true) {
@@ -142,7 +167,7 @@ function eraButtons() {
 let switching = false;
 async function switchEra(id) {
   if (switching || glide || !['stand', 'above'].includes(mode) || site.era.id === id) return; switching = true; const def = site.def, b = $('eras').children[def.eras.findIndex(e => e.id === id)].querySelector('small'), was = b.textContent; b.textContent = 'Loading…';
-  let s = null; try { await new Promise(r => setTimeout(r, 30)); s = await prepare(def, id); } catch (e) { console.error(e); b.textContent = 'Could not load. Try again.'; } finally { switching = false; }
+  let s = null; try { await new Promise(r => setTimeout(r, 30)); s = await warm(await prepare(def, id)); } catch (e) { console.error(e); b.textContent = 'Could not load. Try again.'; } finally { switching = false; }
   if (!s) return; if (site?.def !== def || glide || !['stand', 'above'].includes(mode)) { b.textContent = was; return; }
   // hold the old picture over the new scene and let it fade: from above, the same ground then changes in place
   const f = $('fade'); draw(mode === 'above' ? abovePose() : herePose(), life); f.width = canvas.width; f.height = canvas.height; f.getContext('2d').drawImage(canvas, 0, 0); f.classList.remove('out'); f.hidden = false;
@@ -285,12 +310,13 @@ new ResizeObserver(() => { W = stage.clientWidth || 1; H = stage.clientHeight ||
 let prev = performance.now();
 function tick(dt) {
   if (mode === 'artifact') { if (still-- > 0) renderer.render(scene, camera); return; }   // the background is frozen while the object is examined
+  if (jobs.length) work();
   life += dt; if (glide) return glide(performance.now());
   if (mode === 'hub') {
     if (!P.size) { hub.idle += dt; const f = Math.exp(-dt * 3.2); hub.vLon *= f; hub.vLat *= f; hub.lon += hub.vLon * dt; hub.lat = clamp(hub.lat + hub.vLat * dt, -75, 75); if (!calm && !hub.hover) hub.lon += SPIN * dt * smooth(1.2, 3.5, hub.idle); }
     draw(viewPose(globe, hubView())); drawMarkers();
   } else if (mode === 'flight') {
-    if (playing) { t += dt; dirty = true; if (t >= site.T) { t = site.T; draw(flightPose(t), life); caption(t); arrive(); return; } }
+    if (playing) { speedUp += (1 - speedUp) * (1 - Math.exp(-dt * 3)); t += dt * speedUp; dirty = true; if (t >= site.T) { t = site.T; draw(flightPose(t), life); caption(t); arrive(); return; } }
     if (dirty) { dirty = false; draw(flightPose(t), life); caption(t); $('seek').value = t; }
   } else if (mode === 'stand') { if (site.model.walk) step(dt); draw(herePose(), life); if (life - arrived < 9) $('caption').style.opacity = 1 - smooth(5, 7, life - arrived); } else if (mode === 'above') { draw(abovePose(), life); if (life - arrived < 9) $('caption').style.opacity = 1 - smooth(5, 7, life - arrived); }
 }
@@ -299,6 +325,6 @@ function frame(n) { const dt = Math.min(0.1, (n - prev) / 1000); prev = n; try {
   globe = await loadEarth({ renderer, onProgress: p => { $('bar').style.width = p * 100 + '%'; } }); show(null);
   const want = sites.find(s => s.id === params.get('site'));
   if (want) { hub.shift = 0; const s = await prepare(want, params.get('era')), at = Number(params.get('t')) || 0; enter(s, Math.min(at, s.T), !params.has('t')); if (params.has('t') && at >= s.T) { draw(flightPose(s.T), 0); caption(s.T); arrive(); } } else setMode('hub');
-  $('loading').classList.add('done'); requestAnimationFrame(n => { prev = n; frame(n); });
+  pace.slice = 6; $('loading').classList.add('done'); requestAnimationFrame(n => { prev = n; frame(n); });
   window.app = { get along() { return along; }, set stride(v) { stride = v; }, sites, prepare, go, enter, seek, home, openArtifact, closeArtifact, switchEra, toStand, toAbove, renderer, camera, hub, look, tick, flightPose, draw, get mode() { return mode; }, get t() { return t; }, get site() { return site; }, get viewer() { return viewer; } }; // for testing
 })().catch(e => { console.error(e); fail('The page could not load. Please refresh it.'); });

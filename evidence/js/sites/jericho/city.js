@@ -14,6 +14,7 @@
 // Angles called "phi" are atan2(z, x) in degrees: 0 = east, 90 = south, 180 = west, -90 = north.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/BufferGeometryUtils';
+import { breathe } from '../../earth.js';
 
 // ---------------------------------------------------------------------------------------------
 // Every measurement that may need correcting.
@@ -487,13 +488,13 @@ function makeTexture(size, fn) {
 }
 // Colour and normal map from one description. fn(u, v, out) sets out[0] = brightness, out[1] = warmth
 // (-1 grey .. 1 orange) and out[2] = height in metres; stamp(px) may draw straw, stones and cracks on top.
-function makeSurface(S, tile, fn, stamp, strength = 1) {
+async function makeSurface(S, tile, fn, stamp, strength = 1) {
   const A = new Float32Array(S * S), W = new Float32Array(S * S), H = new Float32Array(S * S), o = [0, 0, 0];
-  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) { fn(x / S, y / S, o); A[i] = o[0]; W[i] = o[1]; H[i] = o[2]; }
+  for (let y = 0, i = 0; y < S; y++, await breathe()) for (let x = 0; x < S; x++, i++) { fn(x / S, y / S, o); A[i] = o[0]; W[i] = o[1]; H[i] = o[2]; }
   const at = (x, y) => ((y % S + S) % S) * S + (x % S + S) % S;
-  stamp?.({ A, W, H, at, S, m: S / tile });
+  await breathe(); stamp?.({ A, W, H, at, S, m: S / tile });
   const col = new Uint8Array(S * S * 4), nor = new Uint8Array(S * S * 4), k = strength * S / tile / 2;
-  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) {
+  for (let y = 0, i = 0; y < S; y++, await breathe()) for (let x = 0; x < S; x++, i++) {
     const a = A[i] * 255, w = W[i], q = i * 4; col[q] = clamp(a * (1 + 0.1 * w), 0, 255); col[q + 1] = clamp(a, 0, 255); col[q + 2] = clamp(a * (1 - 0.2 * w), 0, 255); col[q + 3] = 255;
     const nx = (H[y * S + (x + S - 1) % S] - H[y * S + (x + 1) % S]) * k, ny = (H[((y + S - 1) % S) * S + x] - H[((y + 1) % S) * S + x]) * k, l = 127 / Math.sqrt(1 + nx * nx + ny * ny);
     nor[q] = 128 + nx * l; nor[q + 1] = 128 + ny * l; nor[q + 2] = 128 + l; nor[q + 3] = 255;
@@ -536,10 +537,10 @@ function triplanar(mat, [tex, nrm], scale, perInstance, strength = 1) {
   };
   return mat;
 }
-function makeMaterials(uTime) {
+async function makeMaterials(uTime) {
   const S = 256, n = (u, v, f) => noise(u * f, v * f, f), r = rng(515);
   // mud plaster, 4 m square: smooth where it survives, brick courses and joints where it has fallen off
-  const mud = makeSurface(1024, 4, (u, v, o) => {
+  const mud = await makeSurface(1024, 4, (u, v, o) => {
     const fine = n(u, v, 210), mid = n(u, v, 40), blot = n(u, v, 5) * 0.5 + n(u, v, 13) * 0.32 + mid * 0.18, e = smooth(0.565, 0.6, blot);
     const row = v * 24, ri = Math.floor(row), col = u * 10 + (ri % 2) * 0.5 + (mid - 0.5) * 0.06, ci = Math.floor(col), fy = row - ri, fx = col - ci;
     const joint = Math.max(1 - smooth(0.05, 0.13, Math.min(fy, 1 - fy)), 1 - smooth(0.02, 0.055, Math.min(fx, 1 - fx))), id = NTAB[(ri * 57 + (ci % 10) * 13) & 65535];
@@ -551,13 +552,13 @@ function makeMaterials(uTime) {
     for (let i = 0; i < 26; i++) stampCrack(px, r, r() * 4, r() * 4, r.range(0.4, 1.5), -0.24, -0.004);
   }, 0.6);
   // lime plaster of the rampart, about 13 m square: rain streaks down the slope
-  const plaster = makeSurface(512, 13, (u, v, o) => {
+  const plaster = await makeSurface(512, 13, (u, v, o) => {
     const streak = noise(u * 46, v * 3, 46, 3) * 0.55 + noise(u * 20, v * 2, 20, 2) * 0.45, fine = n(u, v, 150);
     o[0] = 0.88 + (n(u, v, 6) - 0.5) * 0.12 + (n(u, v, 60) - 0.5) * 0.08 + (fine - 0.5) * 0.07 + (streak - 0.5) * 0.16 - smooth(0.5, 0.85, n(u, v, 9) * 0.35 + streak * 0.65) * 0.22; o[1] = (streak - 0.5) * 0.6; o[2] = (n(u, v, 60) - 0.5) * 0.05 + (streak - 0.5) * 0.12 + (fine - 0.5) * 0.03;
   }, (px) => { for (let i = 0; i < 24; i++) stampCrack(px, r, r() * 13, r() * 13, r.range(1, 4), -0.11, -0.02, 0.3); });
   const dirtTex = makeTexture(S, (u, v) => 0.82 + (n(u, v, 7) - 0.5) * 0.3 + (n(u, v, 25) - 0.5) * 0.22 + (n(u, v, 100) - 0.5) * 0.22);
   // trodden earth, 2.6 m square, used only near the viewpoints
-  const soil = makeSurface(1024, 2.6, (u, v, o) => {
+  const soil = await makeSurface(1024, 2.6, (u, v, o) => {
     const a = n(u, v, 6), b = n(u, v, 23), c = n(u, v, 90), d = n(u, v, 251);
     o[0] = 0.8 + (a - 0.5) * 0.14 + (b - 0.5) * 0.13 + (c - 0.5) * 0.14 + (d - 0.5) * 0.16; o[1] = (b - 0.5) * 0.5; o[2] = a * 0.02 + b * 0.012 + c * 0.0045 + d * 0.0025;
   }, (px) => {
@@ -565,7 +566,7 @@ function makeMaterials(uTime) {
     for (let i = 0; i < 420; i++) stampLine(px, r() * 2.6, r() * 2.6, r() * 6.28, r.range(0.02, 0.07), 0, 0.16, 0.5, 0.001);
   });
   // weathered limestone, 2 m square
-  const rock = makeSurface(512, 2, (u, v, o) => {
+  const rock = await makeSurface(512, 2, (u, v, o) => {
     const a = n(u, v, 4), b = n(u, v, 14), c = n(u, v, 50), d = n(u, v, 160), pit = smooth(0.66, 0.8, n(u + 0.3, v, 34)), lichen = smooth(0.62, 0.72, b * 0.6 + a * 0.4);
     o[0] = 0.92 + (a - 0.5) * 0.25 + (b - 0.5) * 0.16 + (c - 0.5) * 0.14 + (d - 0.5) * 0.16 - pit * 0.13 - lichen * 0.14; o[1] = (a - 0.5) * 1.3 - lichen * 0.4; o[2] = a * 0.03 + b * 0.028 + c * 0.01 + d * 0.004 - pit * 0.007;
   }, (px) => { for (let i = 0; i < 22; i++) stampCrack(px, r, r() * 2, r() * 2, r.range(0.3, 1.2), -0.25, -0.008); });
@@ -596,7 +597,7 @@ function makeMaterials(uTime) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(vec3(1.0), texture2D(map, vMapUv.yx * 0.23 + 0.11).rgb * 1.24, 0.7) * 1.16;');
   };
   // palm trunk: overlapping stubs of old leaves in a diamond pattern
-  const barkTex = makeSurface(256, 1.05, (u, v, o) => {
+  const barkTex = await makeSurface(256, 1.05, (u, v, o) => {
     const a = u * 5 + v * 7, b = u * 5 - v * 7, fa = a - Math.floor(a), fb = b - Math.floor(b), up = (fa + 1 - fb) / 2, side = Math.abs(fa + fb - 1), id = NTAB[((Math.floor(a) % 35 + 35) % 35 * 61 + (Math.floor(b) % 35 + 35) % 35 * 7) & 65535];
     const edge = smooth(0.02, 0.16, Math.min(fa, 1 - fb)) * smooth(0, 0.1, Math.min(fb, 1 - fa)), fib = noise(u * 90, v * 14, 90, 14);
     o[0] = (0.42 + 0.5 * up * edge + (id - 0.5) * 0.2 - side * 0.12) * (0.82 + 0.36 * fib); o[1] = (id - 0.5) * 0.8; o[2] = 0.05 * up * edge + fib * 0.006;
@@ -1231,27 +1232,27 @@ function tuftGeometry() { // a clump of grass, one unit high
   }
   return b.geometry();
 }
-function partStandGround(ctx) {
+async function partStandGround(ctx) {
   const { site: S } = ctx, r = rng(808), sp = D.spring, [gs, ss] = S.stands, b = new Builder(4), n = S.lgN;
   const road = lin('#d2b688'), tan = lin('#ab8a5b'), trodden = lin('#b79666'), wet = lin('#6b5234'), moss = lin('#6f7a3e');
   const pool = (x, z) => Math.hypot((x - sp.x) / sp.radiusX, (z - sp.z) / sp.radiusZ), water = (x, z) => Math.min(...S.channels.map((c) => segDist(x, z, c)));
   // a grid of cells over plan coordinates; y(x, z) = height, tint(x, z) = [r, g, b, alpha]
-  const patch = (us, vs, at, y, tint) => {
+  const patch = async (us, vs, at, y, tint) => {
     const id = [], E = 0.1;
-    for (const u of us) for (const v of vs) {
+    for (const u of us) { await breathe(); for (const v of vs) {
       const [x, z] = at(u, v), c = tint(x, z, u, v); if (c[3] <= 0.004) { id.push(-1); continue; }
       const h = y(x, z, u, v), [x1, z1] = at(u + E, v), [x2, z2] = at(u, v + E), a = y(x1, z1, u + E, v) - h, d = y(x2, z2, u, v + E) - h;
       const N = [-(a * (x1 - x) + d * (x2 - x)) / E / E, 1, -(a * (z1 - z) + d * (z2 - z)) / E / E], l = Math.hypot(...N); id.push(b.vert([x, h, z], N.map((w) => w / l), x / 2.6, z / 2.6, c));
-    }
+    } }
     const w = vs.length, up = [0, 1, 0], P = (i) => b.pos.slice(i * 3, i * 3 + 3);
-    for (let i = 1; i < us.length; i++) for (let j = 1; j < w; j++) { const q = [id[(i - 1) * w + j - 1], id[(i - 1) * w + j], id[i * w + j], id[i * w + j - 1]]; if (q.some((k) => k < 0)) continue; const p = q.map(P); b.tri(q[0], q[1], q[2], p[0], p[1], p[2], up); b.tri(q[0], q[2], q[3], p[0], p[2], p[3], up); }
+    for (let i = 1; i < us.length; i++, await breathe()) for (let j = 1; j < w; j++) { const q = [id[(i - 1) * w + j - 1], id[(i - 1) * w + j], id[i * w + j], id[i * w + j - 1]]; if (q.some((k) => k < 0)) continue; const p = q.map(P); b.tri(q[0], q[1], q[2], p[0], p[1], p[2], up); b.tri(q[0], q[2], q[3], p[0], p[2], p[3], up); }
   };
   const steps = (list) => { const o = [list[0][0]]; for (const [to, d] of list.slice(1)) { const a = o[o.length - 1], m = Math.max(1, Math.round((to - a) / d)); for (let i = 1; i <= m; i++) o.push(mix(a, to, i / m)); } return o; };
   const wave = (x, z) => (noise(x * 0.9 + 70, z * 0.9 + 20) - 0.5) * 0.05 + (noise(x * 2.7 + 9, z * 2.7) - 0.5) * 0.025;
 
   // 1. outside the gate: the road with worn ruts, and dry earth on both sides
   const rut = (u, v) => { const c = v + 0.22 * Math.sin(u * 0.21) + (noise(u * 0.5 + 40, 3) - 0.5) * 0.4, one = (o, w, d) => -d * Math.exp(-(((c - o) / w) ** 2)); return one(-0.78, 0.18, 0.08) + one(0.8, 0.18, 0.08) + one(0.05, 0.4, 0.02) + one(-1.1, 0.14, -0.03) + one(1.12, 0.14, -0.03); };
-  patch(steps([[-7], [56, 0.55]]), steps([[-30], [-10, 1.2], [-3.4, 0.45], [-1.6, 0.2], [1.6, 0.13], [3.2, 0.2], [9, 0.45], [34, 1.2]]), S.lgP, (x, z, u, v) => S.height(x, z) + 0.265 + rut(u, v) * smooth(3, 7, u) + wave(x, z) * smooth(0.5, 2, Math.abs(v)), (x, z, u, v) => {
+  await patch(steps([[-7], [56, 0.55]]), steps([[-30], [-10, 1.2], [-3.4, 0.45], [-1.6, 0.2], [1.6, 0.13], [3.2, 0.2], [9, 0.45], [34, 1.2]]), S.lgP, (x, z, u, v) => S.height(x, z) + 0.265 + rut(u, v) * smooth(3, 7, u) + wave(x, z) * smooth(0.5, 2, Math.abs(v)), (x, z, u, v) => {
     const d = Math.abs(v) + (noise(x * 0.5 + 5, z * 0.5) - 0.5) * 1.6, k = 1 - smooth(2.2, 4.4, d), out = Math.hypot(x, z) - S.Lr(Math.atan2(z, x)), w = 1 - smooth(0.9, 2.4, water(x, z) + noise(x, z) * 0.6);
     let c = blend(blend(tan, trodden, noise(x * 0.23, z * 0.23 + 8)), road, k); c = blend(blend(c, moss, 0.35 * (1 - smooth(1.5, 5, water(x, z)))), wet, w * 0.85);
     const low = 1 - 0.24 * Math.min(1, Math.max(0, -rut(u, v) * 13));
@@ -1259,7 +1260,7 @@ function partStandGround(ctx) {
     return [...shade(c, (0.93 + 0.14 * noise(x * 0.7 + 3, z * 0.7)) * low), fade * inn * (u < -3 ? smooth(-7, -3, u) : 1)];
   });
   // 2. round the spring: trodden earth, damp by the water, green at the edges
-  patch(steps([[80], [108, 0.9], [126, 0.6], [142, 0.9]]), steps([[-26], [-6, 0.9], [14, 0.6], [36, 0.9]]), (u, v) => [u, v], (x, z) => S.height(x, z) + 0.2 + wave(x, z), (x, z) => {
+  await patch(steps([[80], [108, 0.9], [126, 0.6], [142, 0.9]]), steps([[-26], [-6, 0.9], [14, 0.6], [36, 0.9]]), (u, v) => [u, v], (x, z) => S.height(x, z) + 0.2 + wave(x, z), (x, z) => {
     const f = Math.atan2(z, x), q = Math.hypot(x, z), p = pool(x, z), w = Math.max(1 - smooth(1.15, 1.6, p + noise(x * 0.8, z * 0.8) * 0.25), 1 - smooth(0.9, 2.2, water(x, z) + noise(x, z) * 0.5));
     let c = blend(blend(PAL.earth, PAL.earthDark, 0.7 * smooth(0.3, 0.75, fbm(x * 0.12, z * 0.12 + 50))), trodden, 0.6 * (1 - smooth(0.8, 3, segDist(x, z, S.springRoad))));
     c = blend(c, moss, 0.55 * smooth(0.42, 0.7, noise(x * 0.33 + 60, z * 0.33)) * (1 - smooth(1.5, 2.6, p))); c = blend(c, wet, w * 0.8);
@@ -1268,17 +1269,20 @@ function partStandGround(ctx) {
   });
   const m = ctx.mesh(b.geometry(), ctx.mat.ground, false); m.renderOrder = 2;
 
+  await breathe();
   // grass, reeds and loose stones
   const inPlot = (x, z) => S.plots.some((p) => Math.hypot(p.c[0] - x, p.c[1] - z) < p.rad + 0.4 && inside(inset(p.poly, -0.25), x, z));
   const dry = lin('#b9a560'), fresh = lin('#7f9444'), reed = lin('#6d8a45');
   const tuft = (x, z, y, h, w, col) => ctx.tufts.add(xf(x, y, z, w, h, w, r() * 6.283), jitter(r, col, 0.2, 0.08));
   for (let i = 0; i < 2600; i++) { // outside the gate
+    if (i % 200 === 0) await breathe();
     const a = r() * 6.283, d = 1.2 + 27 * Math.pow(r(), 0.75), x = gs.x + Math.cos(a) * d, z = gs.z + Math.sin(a) * d, q = segDist(x, z, S.outside), w = water(x, z);
     if (q < 3.1 + noise(x * 0.8, z * 0.8) || w < 0.85 || Math.hypot(x, z) < S.Lr(Math.atan2(z, x)) + 0.7) continue;
     const lush = 1 - smooth(1, 6, w), k = noise(x * 0.35 + 90, z * 0.35); if (r() > smooth(0.38, 0.72, k) * 0.5 + lush) continue;
     const h = r.range(0.1, 0.3) * (1 + lush); tuft(x, z, S.ground(x, z) + 0.25, h, h * r.range(0.8, 1.2), blend(dry, fresh, clamp(lush + (r() - 0.6) * 0.5)));
   }
   for (let i = 0; i < 2200; i++) { // round the spring
+    if (i % 200 === 0) await breathe();
     const x = r.range(84, 140), z = r.range(-20, 32), p = pool(x, z), w = water(x, z); if (p < 1.27 || w < 0.85 || segDist(x, z, S.springRoad) < 1.5 || inPlot(x, z) || S.near(x, z) < 1) continue;
     const f = Math.atan2(z, x), q = Math.hypot(x, z); if (q < S.Fr(f) + 1 || q > S.Lr(f) - 4) continue;
     const lush = Math.max(1 - smooth(1.3, 2.1, p), 1 - smooth(1, 4, w)); if (r() > 0.1 + lush * 0.55 * smooth(0.3, 0.6, noise(x * 0.4, z * 0.4 + 33)) * 1.6) continue;
@@ -1624,9 +1628,9 @@ function stoneGeometry(n, seed, q = 7) {
   g.computeVertexNormals(); return g;
 }
 // ---------------------------------------------------------------------------------------------
-export function buildJericho({ ground, state = 'bronzeIII' }) {
+export async function buildJericho({ ground, state = 'bronzeIII' }) {
   const group = new THREE.Group(); group.name = 'jericho';
-  const uTime = { value: 0 }, mat = makeMaterials(uTime);
+  const uTime = { value: 0 }, mat = await makeMaterials(uTime);
   const site = makeSite(ground), near = site.near, HI = D.stands.detailRadius;
   const ctx = {
     group, mat, uTime, site, updates: [],
@@ -1636,22 +1640,22 @@ export function buildJericho({ ground, state = 'bronzeIII' }) {
     mesh(g, m, cast = true) { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; group.add(o); return o; },
   };
   ctx.mud.near = (x, z) => 1 - smooth(HI - 14, HI, near(x, z));
-  for (const part of STATES[state]) part(ctx);
+  for (const part of STATES[state]) { await part(ctx); await breathe(); }
   // turn the collectors into meshes
-  ctx.mesh(ctx.mud.geometry(), mat.mud);
-  ctx.mesh(ctx.clothB.geometry(), mat.cloth);
-  ctx.mesh(ctx.drape.geometry(), mat.drape, false).renderOrder = 1;
-  ctx.mesh(ctx.water.geometry(), mat.water, false);
+  await breathe(); ctx.mesh(ctx.mud.geometry(), mat.mud);
+  await breathe(); ctx.mesh(ctx.clothB.geometry(), mat.cloth);
+  await breathe(); ctx.mesh(ctx.drape.geometry(), mat.drape, false).renderOrder = 1;
+  await breathe(); ctx.mesh(ctx.water.geometry(), mat.water, false);
   const turned = (pts, seg) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), seg);
   const add = (inst, geo, m) => { if (inst.count) group.add(inst.mesh(geo, m)); };
-  add(ctx.logs, new THREE.CylinderGeometry(0.5, 0.5, 1, 6), mat.wood);
-  add(ctx.boxes.hi, new THREE.BoxGeometry(1, 1, 1), mat.wood);
+  await breathe(); add(ctx.logs, new THREE.CylinderGeometry(0.5, 0.5, 1, 6), mat.wood);
+  await breathe(); add(ctx.boxes.hi, new THREE.BoxGeometry(1, 1, 1), mat.wood);
   { const P = [[0.001, 0], [0.07, 0.01], [0.17, 0.12], [0.24, 0.27], [0.268, 0.4], [0.262, 0.5], [0.22, 0.62], [0.14, 0.71], [0.1, 0.76], [0.095, 0.83], [0.135, 0.87], [0.135, 0.9], [0.095, 0.895], [0.08, 0.8]], g = turned(P, 13); add(ctx.jars.hi, g, mat.clay); }
-  add(ctx.pebbles, pebbleGeometry(), mat.stone); add(ctx.sacks, stoneGeometry(4, 9, 3), mat.clay); add(ctx.baskets, turned([[0.001, 0.02], [0.3, 0.02], [0.42, 0.25], [0.5, 0.55], [0.52, 0.56], [0.46, 0.5], [0.001, 0.42]], 14), mat.clay);
-  add(ctx.tufts, tuftGeometry(), mat.plant);
-  group.add(ctx.boxes.mesh(dropFace(new THREE.BoxGeometry(1, 1, 1), 3), mat.plain));
-  group.add(ctx.jars.mesh(turned([[0.08, 0], [0.27, 0.4], [0.2, 0.7], [0.12, 0.9]], 6), mat.plain));
-  group.add(ctx.ovens.mesh(turned([[1, 0], [0.9, 0.5], [0.5, 0.95], [0.32, 0.8]], 8), mat.plain));
+  await breathe(); add(ctx.pebbles, pebbleGeometry(), mat.stone); add(ctx.sacks, stoneGeometry(4, 9, 3), mat.clay); add(ctx.baskets, turned([[0.001, 0.02], [0.3, 0.02], [0.42, 0.25], [0.5, 0.55], [0.52, 0.56], [0.46, 0.5], [0.001, 0.42]], 14), mat.clay);
+  await breathe(); add(ctx.tufts, tuftGeometry(), mat.plant);
+  await breathe(); group.add(ctx.boxes.mesh(dropFace(new THREE.BoxGeometry(1, 1, 1), 3), mat.plain));
+  await breathe(); group.add(ctx.jars.mesh(turned([[0.08, 0], [0.27, 0.4], [0.2, 0.7], [0.12, 0.9]], 6), mat.plain));
+  await breathe(); group.add(ctx.ovens.mesh(turned([[1, 0], [0.9, 0.5], [0.5, 0.95], [0.32, 0.8]], 8), mat.plain));
   ctx.boulders.forEach((b, i) => {
     const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), p = g.attributes.position;
     for (let k = 0; k < p.count; k++) { // rounded, uneven stone

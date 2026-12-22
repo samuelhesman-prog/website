@@ -15,6 +15,7 @@
 // and some date it to the Middle Bronze Age rather than the Iron Age. It was standing in 701 BCE on either view.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/BufferGeometryUtils';
+import { breathe } from '../../earth.js';
 
 // Plain numbers in the shared world frame (metres, +x east, +z south, y=0 at the origin on the summit).
 // Horizontal positions are read from the excavators' plan (U15 fig. 5, Old Israel Grid) with our origin at about 135697 E,
@@ -131,10 +132,10 @@ function landform(ground) {
 }
 
 // ------------------------------------------------------------------------------------------------ materials
-function surfaceTexture(S, tile, fn, strength) { // fn(u, v, out): out = [brightness, warmth, height in metres]
+async function surfaceTexture(S, tile, fn, strength) { // fn(u, v, out): out = [brightness, warmth, height in metres]
   const L = new Float32Array(S * S), W = new Float32Array(S * S), H = new Float32Array(S * S), o = [0, 0, 0], col = new Uint8Array(S * S * 4), nor = new Uint8Array(S * S * 4), k = strength * S / tile / 2;
-  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) { fn(x / S, y / S, o); L[i] = o[0]; W[i] = o[1]; H[i] = o[2]; }
-  for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) {
+  for (let y = 0, i = 0; y < S; y++, await breathe()) for (let x = 0; x < S; x++, i++) { fn(x / S, y / S, o); L[i] = o[0]; W[i] = o[1]; H[i] = o[2]; }
+  for (let y = 0, i = 0; y < S; y++, await breathe()) for (let x = 0; x < S; x++, i++) {
     const a = L[i] * 200, q = i * 4; col[q] = clamp(a * (1 + .1 * W[i]), 0, 255); col[q + 1] = clamp(a, 0, 255); col[q + 2] = clamp(a * (1 - .2 * W[i]), 0, 255); col[q + 3] = 255;
     const nx = (H[y * S + (x + S - 1) % S] - H[y * S + (x + 1) % S]) * k, ny = (H[((y + S - 1) % S) * S + x] - H[((y + 1) % S) * S + x]) * k, l = 127 / Math.sqrt(1 + nx * nx + ny * ny);
     nor[q] = 128 + nx * l; nor[q + 1] = 128 + ny * l; nor[q + 2] = 128 + l; nor[q + 3] = 255;
@@ -168,15 +169,15 @@ function triplanar([tex, nrm], { top = null, scale, strength = 1, perInstance = 
   };
   m.customProgramCacheKey = () => `lachish${scale}|${strength}|${perInstance}|${far}|${!!top}`; return m;
 }
-function makeMaterials() {
-  const mud = surfaceTexture(1024, 3.2, (u, v, o) => {
+async function makeMaterials() {
+  const mud = await surfaceTexture(1024, 3.2, (u, v, o) => {
     const row = Math.floor(v * 24), x = (u * 8 + (row % 2) * .5) % 1, y = (v * 24) % 1, n = noise(u * 9, v * 9, 9), f = noise(u * 60, v * 60, 60) * .6 + noise(u * 200, v * 250, 200, 250) * .4, jx = Math.min(x, 1 - x) * .4, jy = Math.min(y, 1 - y) * .133;
     const j = 1 - smooth(.004, .017, Math.min(jx, jy)), bare = smooth(.38, .62, n), id = TAB[(row * 97 + Math.floor(u * 8 + (row % 2) * .5) % 8 * 31) & 65535]; // brick shows where the mud plaster has worn off
     o[0] = .98 + (n - .5) * .16 + (f - .5) * .14 + bare * ((id - .5) * .16 - j * .2); o[1] = (id - .5) * bare; o[2] = (n - .5) * .03 + f * .006 - j * .013 * bare;
   }, 1.1);
-  const rub = surfaceTexture(512, 3.6, (u, v, o) => { const w = noise(u * 14, v * 14, 14) * .035, [g, id] = cells((u + w) % 1, (v + w * .4) % 1, 7, 5, 12), f = noise(u * 70, v * 70, 70), e = smooth(.02, .16, g); o[0] = (.66 + .34 * e) * (.82 + id * .36) + (f - .5) * .14; o[1] = id - .5; o[2] = e * (.05 + id * .03) + f * .006; }, .9);
-  const heap = surfaceTexture(512, 2.4, (u, v, o) => { const w = noise(u * 11, v * 11, 11) * .05, [g, id, d] = cells((u + w) % 1, (v + w * .7) % 1, 12, 9), f = noise(u * 80, v * 80, 80), big = noise(u * 5, v * 5, 5), e = smooth(.03, .4, g), dome = Math.sqrt(clamp(1 - d * d * 1.7)), dust = smooth(.35, .7, big) * (1 - e * .45); o[0] = mix((.6 + .4 * e) * (.72 + id * .46) * (.8 + dome * .22), .92, dust * .8) + (f - .5) * .16; o[1] = (id - .5) * 1.1 + dust * .3; o[2] = (e * .06 + dome * .09 * (.5 + id)) * (1 - dust * .7) + f * .008; }, 1);
-  const soil = surfaceTexture(512, 4.5, (u, v, o) => { const a = noise(u * 7, v * 7, 7), b = noise(u * 31, v * 31, 31), f = noise(u * 110, v * 110, 110), [, id, d] = cells(u, v, 34, 77), p = id > .84 ? smooth(.3, .16, d) : 0; o[0] = .96 + (a - .5) * .2 + (b - .5) * .2 + (f - .5) * .2 + p * .16; o[1] = (a - .5) * .5 - p * .3; o[2] = b * .03 + f * .008 + p * .009; }, 1);
+  const rub = await surfaceTexture(512, 3.6, (u, v, o) => { const w = noise(u * 14, v * 14, 14) * .035, [g, id] = cells((u + w) % 1, (v + w * .4) % 1, 7, 5, 12), f = noise(u * 70, v * 70, 70), e = smooth(.02, .16, g); o[0] = (.66 + .34 * e) * (.82 + id * .36) + (f - .5) * .14; o[1] = id - .5; o[2] = e * (.05 + id * .03) + f * .006; }, .9);
+  const heap = await surfaceTexture(512, 2.4, (u, v, o) => { const w = noise(u * 11, v * 11, 11) * .05, [g, id, d] = cells((u + w) % 1, (v + w * .7) % 1, 12, 9), f = noise(u * 80, v * 80, 80), big = noise(u * 5, v * 5, 5), e = smooth(.03, .4, g), dome = Math.sqrt(clamp(1 - d * d * 1.7)), dust = smooth(.35, .7, big) * (1 - e * .45); o[0] = mix((.6 + .4 * e) * (.72 + id * .46) * (.8 + dome * .22), .92, dust * .8) + (f - .5) * .16; o[1] = (id - .5) * 1.1 + dust * .3; o[2] = (e * .06 + dome * .09 * (.5 + id)) * (1 - dust * .7) + f * .008; }, 1);
+  const soil = await surfaceTexture(512, 4.5, (u, v, o) => { const a = noise(u * 7, v * 7, 7), b = noise(u * 31, v * 31, 31), f = noise(u * 110, v * 110, 110), [, id, d] = cells(u, v, 34, 77), p = id > .84 ? smooth(.3, .16, d) : 0; o[0] = .96 + (a - .5) * .2 + (b - .5) * .2 + (f - .5) * .2 + p * .16; o[1] = (a - .5) * .5 - p * .3; o[2] = b * .03 + f * .008 + p * .009; }, 1);
   return {
     mud: triplanar(mud, { top: soil, scale: 1 / 3.2, strength: 1 }), stone: triplanar(rub, { scale: 1 / 3.6, strength: 1.1 }), ramp: triplanar(heap, { scale: 1 / 2.4, strength: 1.1 }),
     soil: triplanar(soil, { scale: 1 / 4.5, strength: .9, far: true, transparent: true }), dirt: triplanar(soil, { scale: 1 / 4.5, strength: .9, far: true }),
@@ -533,8 +534,8 @@ function partAir(ctx) { // smoke from hearths and camp fires; arrows in flight
 }
 
 // ------------------------------------------------------------------------------------------------ assembly
-export function build({ ground }) {
-  const group = new THREE.Group(), uTime = { value: 0 }, land = landform(ground), mats = makeMaterials(), r = rng(701); group.name = 'lachish-701';
+export async function build({ ground }) {
+  const group = new THREE.Group(), uTime = { value: 0 }, land = landform(ground), mats = await makeMaterials(), r = rng(701); group.name = 'lachish-701';
   const ctx = { group, uTime, land, ground, r, yards: [], shots: [], keep: [], fires: [] };
   for (const k of ['mud', 'stone', 'dirt', 'plain', 'ramp']) ctx[k] = new Shape(); ctx.soil = new Shape(4); for (const k of ['round', 'reeds', 'screens', 'engines', 'tents', 'trees', 'shrubs', 'tufts', 'pebNear', 'pebFar', 'rocks', 'jars']) ctx[k] = new Many();
   ctx.jar = (x, y, z) => ctx.jars.add(xf(x, y - .02, z, 1, r.range(.9, 1.15), 1, r() * 6), vary(r, lin('#b07650'), .12));
@@ -546,17 +547,17 @@ export function build({ ground }) {
   ctx.haul = [line([qp(-9, 11), qp(-12, 30), rampPoint(102, 6), ...up(1)], 1), line([qp(17, 10), qp(8, 28), rampPoint(102, -5), ...up(-1)], -1), line([qp(29, 9), qp(24, 26), rampPoint(100, -14), rampPoint(82, -13), rampPoint(64, -11.5), rampPoint(52, -11.5)], -1)];
   const thin = ctx.haul.flat().filter((_, i) => i % 3 === 0); ctx.nearHaul = (x, z) => { let b = 1e9; for (const q of thin) b = Math.min(b, (q[0] - x) ** 2 + (q[1] - z) ** 2); return Math.sqrt(b); };
   ctx.engineAt = [[...rampPoint(90, 13), 0], [...rampPoint(95, -9.5), 0]].map(([x, z]) => [x, z, Math.atan2(-AX.x, -AX.z)]);
-  partGround(ctx); partWalls(ctx); partGate(ctx); partPalace(ctx); partHouses(ctx); partRamp(ctx); partCamp(ctx);
+  partGround(ctx); await breathe(); partWalls(ctx); await breathe(); partGate(ctx); await breathe(); partPalace(ctx); await breathe(); partHouses(ctx); await breathe(); partRamp(ctx); await breathe(); partCamp(ctx); await breathe();
   for (const [x, z, y] of ctx.engineAt) ctx.engines.add(xf(x, land.surface(x, z), z, 1, 1, 1, y), [1, 1, 1]);
   { const y = Math.atan2(-AX.x, -AX.z), B = DIMENSIONS.rampBuiltTo; for (const l of [-1.75, 0, 1.75]) { const [x, z] = rampPoint(B + 1.4, l); ctx.screens.add(xf(x, rampAt(x, z) - .1, z, 1, 1, 1, y + r.range(-.04, .04)), vary(r, [1, 1, 1], .08)); } for (const s of [-1, 1]) for (const d of [32.2, 34.2]) { const [x, z] = rampPoint(d, s * 3); ctx.screens.add(xf(x, rampAt(x, z) - .1, z, 1, 1, 1, y - s * .55), vary(r, [1, 1, 1], .08)); } }
-  partPlants(ctx); partPeople(ctx); partAir(ctx);
+  partPlants(ctx); await breathe(); partPeople(ctx); await breathe(); partAir(ctx); await breathe();
   for (const [x, y, z] of ctx.roofs) for (let k = 0; k < 2; k++) ctx.jar(x + k * .5, y, z + r.range(-.4, .4));
   const add = (g, m, cast = true, order = 0, name) => { const k = new THREE.Mesh(g, m); k.castShadow = cast; k.receiveShadow = true; k.frustumCulled = false; k.renderOrder = order; k.name = name; group.add(k); };
-  add(ctx.soil.geometry(), mats.soil, false, 1, 'ground'); for (const k of ['mud', 'stone', 'plain', 'ramp']) add(ctx[k].geometry(), mats[k], true, 0, k); add(ctx.dirt.geometry(), mats.dirt, false, 0, 'dirt');
+  add(ctx.soil.geometry(), mats.soil, false, 1, 'ground'); for (const k of ['mud', 'stone', 'plain', 'ramp']) { add(ctx[k].geometry(), mats[k], true, 0, k); await breathe(); } add(ctx.dirt.geometry(), mats.dirt, false, 0, 'dirt');
   const olive = [lin('#3c4229'), lin('#666c47'), lin('#8b8f68')], bush = [lin('#3f4427'), lin('#686a3e'), lin('#93905a')], many = (k, g, m, cast) => { const q = ctx[k].mesh(g, m, cast); q.name = k; group.add(q); };
-  many('round', roundShield(), mats.plain); many('reeds', reedShield(1, 2.15, .75), mats.plain); many('screens', reedShield(1.72, 2.5, 1.5), mats.plain); many('engines', siegeEngine(), mats.plain); many('tents', tent(), mats.plain); many('jars', jarShape(), mats.plain);
-  many('trees', foliage([[0, 2.9, 0, 1.5], [1.1, 2.6, .4, 1.1], [-1, 2.6, -.5, 1.15], [.2, 2.5, -1.1, 1]], 90, .17, 3, olive, 1.8), mats.leaf); many('shrubs', foliage([[0, .35, 0, .55], [.35, .25, .2, .38]], 18, .14, 8, bush, 0), mats.leaf); many('tufts', tuft(), mats.leaf, false);
-  many('pebNear', lump(1, 3, .2), mats.rock); many('pebFar', lump(0, 4, .3), mats.rock); many('rocks', ledge(), mats.rock);
+  await breathe(); many('round', roundShield(), mats.plain); many('reeds', reedShield(1, 2.15, .75), mats.plain); many('screens', reedShield(1.72, 2.5, 1.5), mats.plain); many('engines', siegeEngine(), mats.plain); many('tents', tent(), mats.plain); many('jars', jarShape(), mats.plain);
+  await breathe(); many('trees', foliage([[0, 2.9, 0, 1.5], [1.1, 2.6, .4, 1.1], [-1, 2.6, -.5, 1.15], [.2, 2.5, -1.1, 1]], 90, .17, 3, olive, 1.8), mats.leaf); many('shrubs', foliage([[0, .35, 0, .55], [.35, .25, .2, .38]], 18, .14, 8, bush, 0), mats.leaf); many('tufts', tuft(), mats.leaf, false);
+  await breathe(); many('pebNear', lump(1, 3, .2), mats.rock); many('pebFar', lump(0, 4, .3), mats.rock); many('rocks', ledge(), mats.rock);
   const stands = [
     { id: 'ramp', name: 'On the siege ramp', x: rx, z: rz, y: rampAt(rx, rz) + 1.65, yaw: bear(rx, rz, K.x, K.z), pitch: 7, fov: 62 },
     { id: 'wall', name: 'On the city wall', x: wx, z: wz, y: spot.y + DIMENSIONS.wallHeight + 1.9, yaw: bear(wx, wz, A.rampFoot.x, A.rampFoot.z), pitch: -13, fov: 66 },

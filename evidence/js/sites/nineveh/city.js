@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { place } from './palace.js';
 import PLAN from './plan.js';
+import { breathe } from '../../earth.js';
 import { NOISE, noise } from '../hezekiah/tunnel.js';
 
 const inside = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, b] = poly[i], [d, e] = poly[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
@@ -44,7 +45,7 @@ function skin() {
   return m;
 }
 
-export function ancientNineveh(ground) {
+export async function ancientNineveh(ground) {
   let a = 91; const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, rr = (p, q) => p + r() * (q - p);
   const { north, south, west } = PLAN.walls, CIT = PLAN.citadel, KH = PLAN.khosr, CITY = [...north, ...south, ...west];
   const mud = ['#b0946b', '#bda27a', '#a3875f', '#c6b08a', '#b39c78'].map(lin), wall = lin('#bfa67c'), pale = lin('#cdb990'), lime = lin('#d6ccb4'), stone = lin('#b9ad93'), pave = lin('#b7a483'), wood = lin('#5a3a20'), bronze = lin('#8a6430');
@@ -92,7 +93,8 @@ export function ancientNineveh(ground) {
   const trees = [], palms = [], seeds = [], tree = (x, z, s) => trees.push([x, z, s]);
   for (let gz = -2300; gz < 2400; gz += 270) for (let gx = -800; gx < 2500; gx += 270) { const x = gx + rr(-95, 95), z = gz + rr(-95, 95); if (!inside(CITY, x, z)) continue; const type = Math.hypot(x + 560, z + 1200) < 430 ? 'craft' : (z < -560 && x < 330 && z > -1300) || (z > 180 && z < 760 && x < 900) ? 'rich' : east(x, z) > 0.42 ? 'open' : (z > 900 && x > 1150 && z < 1900) ? 'army' : 'town'; seeds.push([x, z, heading(x, z) + rr(-0.1, 0.1), type]); }
   const size = { craft: [15, 14, 4], rich: [40, 38, 3], open: [30, 28, 3], army: [31, 28, 4], town: [24.5, 23, 4] };
-  seeds.forEach(([sx, sz, ry, type], id) => {
+  for (const [id, [sx, sz, ry, type]] of seeds.entries()) {
+    await breathe();
     const [w, d, run] = size[type], n = Math.ceil(330 / w), X = [Math.cos(ry), -Math.sin(ry)], Z = [Math.sin(ry), Math.cos(ry)];
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
       const u = i * w + Math.floor(i / run) * 5.5 + Math.sin(j * 1.3 + id) * 1.4, v = j * d + Math.floor(j / 2) * 6, x = sx + X[0] * u + Z[0] * v, z = sz + X[1] * u + Z[1] * v, me = Math.hypot(u, v); if (me > 330 || seeds.some((s, k) => k !== id && Math.hypot(s[0] - x, s[1] - z) < me + w * 0.32)) continue;
@@ -103,7 +105,8 @@ export function ancientNineveh(ground) {
       to('town' + (z < -900 ? 0 : z < 100 ? 1 : z < 1100 ? 2 : 3)); house(x, z, w - rr(0.3, 1.6), d - rr(0.3, 1.6), ry + rr(-0.025, 0.025) + (r() < 0.5 ? Math.PI : 0), rr(0.88, 1.1), type === 'rich');
       if (type === 'rich') for (let k = 0; k < 3; k++) if (r() < 0.6) palms.push([x + rr(-7, 7), z + rr(2, 9), rr(4, 6)]);
     }
-  });
+  }
+  await breathe();
   // stelae face each other along the royal road; Sennacherib forbade building over it
   to('walls'); along(roads[0][1], 34, (x, z, ry, l, [nx, nz]) => { for (const e of [-1, 1]) { const X = x + nx * e * 13, Z = z + nz * e * 13, g = ground(X, Z); box(X, g - 1, Z, 0.7, 4.6, 1.5, ry, lime, SMOOTH); box(X, g - 1, Z, 1.6, 1.7, 2.4, ry, lime, SMOOTH, 0.9); } });
   // a bridge over the Khosr where the road to the southern town crosses it
@@ -124,6 +127,7 @@ export function ancientNineveh(ground) {
     for (let i = 0; i < 14; i++) { const q = -10 - i * 8.2, X = x + n[0] * o * 20 + s[0] * -q * -1, Z = z + n[1] * o * 20 + s[1] * -q * -1, e = ground(x + n[0] * o * 20 + s[0] * -125, z + n[1] * o * 20 + s[1] * -125), h = Math.max(ground(X, Z) + 0.7, g - 0.5 + (e - g + 1) * (i / 13)); box(X, low - 9, Z, 13, h - low + 9, 8.5, ry, pave, PAVED); } box(x + n[0] * o * 17, low - 6, z + n[1] * o * 17, 19, g - low + 5.4, 20, ry, pave, PAVED);
   }
 
+  await breathe();
   // ---------------------------------------------------------------- the palace. X and Y are read off Layard's printed plan: X grows to the north, Y to the east, 0.388 m each
   const K = 0.388, D = place(1, 0).sub(place(0, 0)), dir = Math.atan2(D.x, D.z), pp = (X, Y) => { const p = place(41.25 + (187 - Y) * K, (X - 137) * K); return [p.x, p.z]; };
   let top = 0; for (let X = 20; X < 380; X += 30) for (let Y = 0; Y < 800; Y += 30) top = Math.max(top, ground(...pp(X, Y)) + 0.35); top = Math.min(top, 2.6);
@@ -166,6 +170,7 @@ export function ancientNineveh(ground) {
   for (const [X, Y, h] of [[190, 482, 18], [320, 482, 18], [60, 420, 12.5], [240, 296, 12.5], [396, 330, 12.5], [90, 420, 11.5]]) { const [x, z] = pp(X, Y); tower(x, z, top + h - 1, 4, 5.5, 5, dir, pale, PLAIN, false, 1.8, 0.9); }
   for (const [X, Y] of [[137, 330], [306, 367], [430, 165], [200, 640], [300, 640]]) { const [x, z] = pp(X, Y); box(x, top, z, 3.2, 0.7, 2, dir, lime, STONE); }   // basins
 
+  await breathe();
   // ---------------------------------------------------------------- temples, stepped tower, older palace and residences on the citadel
   to('citadel');
   /** a walled precinct with one or two courts; local u across, v along */
@@ -187,11 +192,13 @@ export function ancientNineveh(ground) {
   { const N = PLAN.nebi, NR = [...N, N[0]]; along(NR, 26, (x, z, ry, l, [nx, nz]) => { const g = ground(x, z) - 5; box(x, g, z, 8, 19, l + 3, ry, wall, PLAIN); tower(x + nx * 3, z + nz * 3, g, 23, 9, 9, ry, wall, PLAIN, true, 3.6, 2); });
     const b = Math.max(...[[860, 980], [800, 930], [930, 900], [900, 1080]].map(q => ground(...q))); precinct(872, 1060, 130, 120, 0.25, 12, [[120, 88, 80]], b); precinct(900, 915, 150, 92, 0.25 + Math.PI, 13, [[92, 40, 46]], b); }
 
+  await breathe();
   // ---------------------------------------------------------------- orchards and gardens, boats
   const RIVER = [[-1561, -1469], [-879, -712], [-378, 188], [333, 1325], [1043, 2319], [1516, 3313]];
-  for (let gz = -1500; gz < 2100; gz += 15) for (let gx = -1100; gx < 1500; gx += 15) { const x = gx + rr(-2, 2), z = gz + rr(-2, 2), d = toLine(RIVER, x, z); if (d < 138 || d > 520 || inside(CITY, x, z) || inside(CIT, x, z) || toLine(ring, x, z) < 22 || toLine([...CITY, CITY[0]], x, z) < 46 || toLine(KH, x, z) < 24 || x < -200 - (-z) * 0.9 && z < 0 && x < -900) continue; const side = (x + 378) * 1137 - (z - 188) * 711; if (side < 0) continue; if (noise(x * 0.011 + 4, z * 0.011 + 8) > 0.47 && r() < 0.9) (r() < 0.2 ? palms : trees).push([x, z, rr(3, 5)]); }
+  for (let gz = -1500; gz < 2100; gz += 15, await breathe()) for (let gx = -1100; gx < 1500; gx += 15) { const x = gx + rr(-2, 2), z = gz + rr(-2, 2), d = toLine(RIVER, x, z); if (d < 138 || d > 520 || inside(CITY, x, z) || inside(CIT, x, z) || toLine(ring, x, z) < 22 || toLine([...CITY, CITY[0]], x, z) < 46 || toLine(KH, x, z) < 24 || x < -200 - (-z) * 0.9 && z < 0 && x < -900) continue; const side = (x + 378) * 1137 - (z - 188) * 711; if (side < 0) continue; if (noise(x * 0.011 + 4, z * 0.011 + 8) > 0.47 && r() < 0.9) (r() < 0.2 ? palms : trees).push([x, z, rr(3, 5)]); }
   for (let k = 0; k < 1500; k++) { const i = r() * (water.length - 1) | 0, q = r(), e = (r() < 0.5 ? -1 : 1) * rr(24, 74), [x0, z0] = water[i], [x1, z1] = water[i + 1], l = Math.hypot(x1 - x0, z1 - z0), x = x0 + (x1 - x0) * q + (z1 - z0) / l * e, z = z0 + (z1 - z0) * q - (x1 - x0) / l * e; if (toLine(KH, x, z) < 23 || toLine(RIVER, x, z) < 128 || inside(CIT, x, z) || toLine(ring, x, z) < 14 || near(x, z) < 4 || toLine([...CITY, CITY[0]], x, z) < 26) continue; (r() < 0.35 ? palms : trees).push([x, z, rr(3.6, 6.6)]); }
   to('walls'); for (let k = 0; k < 46; k++) { const i = 1 + (r() * 3 | 0), q = r(), [x0, z0] = RIVER[i], [x1, z1] = RIVER[i + 1], ry = Math.atan2(x1 - x0, z1 - z0), e = r() < 0.6 ? 96 : rr(-70, 70), x = x0 + (x1 - x0) * q + Math.cos(ry) * e, z = z0 + (z1 - z0) * q - Math.sin(ry) * e, g = ground(x, z), l = rr(8, 14); box(x, g, z, l * 0.28, 1, l, ry + rr(-0.12, 0.12), wood, SMOOTH, rr(1, 1.5)); box(x, g + 1, z, l * 0.2, 0.8, l * 0.4, ry, lin('#a98f62'), SMOOTH); }
+  await breathe();
   // ---------------------------------------------------------------- people, a stroke of colour each
   const folk = ['#8c2f22', '#c9b78f', '#2f4a78', '#d8cbb0', '#6d5637', '#a9803c', '#4d5b3c'].map(lin); to('folk'); const person = (x, z, y) => { const c = folk[r() * folk.length | 0]; box(x, y, z, 0.62, 1.4, 0.5, r() * 6, c, SMOOTH, rr(0.8, 1.1)); box(x, y + 1.4, z, 0.3, 0.34, 0.3, 0, lin('#5b3a26'), SMOOTH); };
   for (const [x0, x1, y0, y1, n] of [[140, 354, 540, 752, 150], [94, 182, 296, 396, 34], [272, 340, 330, 408, 22], [400, 460, 140, 200, 14], [20, 380, -50, 40, 60], [8, 24, 0, 780, 40], [180, 320, 802, 811, 10]]) for (let i = 0; i < n; i++) { const [x, z] = pp(rr(x0, x1), rr(y0, y1)); person(x, z, top); }
@@ -199,11 +206,12 @@ export function ancientNineveh(ground) {
   for (const [w, L] of roads.slice(0, 4)) along(L, 7, (x, z, ry, l, [nx, nz]) => { if (r() < 0.6) { const e = rr(-0.42, 0.42) * w, X = x + nx * e, Z = z + nz * e; person(X, Z, ground(X, Z)); } });
   for (let i = 0; i < 260; i++) { const x = rr(-190, 330), z = rr(-660, 60); if (inside(CIT, x, z) && !onPalace(x, z) && !busy.some(([p, q, m]) => Math.hypot(p - x, q - z) < m * 0.9)) person(x, z, ground(x, z)); }
 
+  await breathe();
   // ---------------------------------------------------------------- to the graphics card
   const o = new THREE.Object3D(), col = new THREE.Color(), out = [], mat = skin(), cube = new THREE.BoxGeometry(1, 1, 1);
   const step = new THREE.Shape([[-0.5, 0], [0.5, 0], [0.5, 0.36], [0.3, 0.36], [0.3, 0.7], [0.12, 0.7], [0.12, 1], [-0.12, 1], [-0.12, 0.7], [-0.3, 0.7], [-0.3, 0.36], [-0.5, 0.36]].map(p => new THREE.Vector2(...p))), merlon = new THREE.ExtrudeGeometry(step, { depth: 1, bevelEnabled: false }); merlon.translate(0, -0.5, -0.5);
   const send = (geo, L, shadow = true) => { const g = geo.clone(), m = new THREE.InstancedMesh(g, mat, L.length); g.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(L.map(b => b[8])), 1)); L.forEach(([x, y, z, w, h, d, ry, c, , s], i) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(w, h, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.copy(c).multiplyScalar(s)); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); out.push(m); };
-  for (const L of Object.values(groups)) send(cube, L); const lift = L => L.map(b => { b[1] += b[4] / 2; return b; }); send(merlon, lift(teeth.fine)); send(cube, lift(teeth.far));
+  for (const L of Object.values(groups)) { send(cube, L); await breathe(); } const lift = L => L.map(b => { b[1] += b[4] / 2; return b; }); send(merlon, lift(teeth.fine)); send(cube, lift(teeth.far));
   const green = ['#47592a', '#566631', '#3a4d24', '#5f6b38'].map(lin), leaf = new THREE.MeshStandardMaterial({ roughness: 1 }), plant = (geo, L, up, sx, sy, colours, m0 = leaf) => { const m = new THREE.InstancedMesh(geo, m0, L.length); L.forEach(([x, z, s], i) => { o.position.set(x, ground(x, z) + s * up, z); o.rotation.set(0, i * 2.4, 0); o.scale.set(s * sx, s * sy, s * sx); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.copy(colours[i % colours.length]).multiplyScalar(0.8 + (i * 0.37 % 1) * 0.4)); }); m.castShadow = true; m.computeBoundingSphere(); out.push(m); };
   const bush = new THREE.IcosahedronGeometry(1, 1), far = new THREE.IcosahedronGeometry(1, 0); for (const g of [bush, far]) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.72 + 0.62 * noise(x * 1.9 + 7, z * 1.9 + y * 2.3 + 5); p.setXYZ(i, x * k, y * k, z * k); g.attributes.normal.setXYZ(i, x, y, z); } }
   const crown = (() => { const v = [], P = new THREE.BufferGeometry(); for (let i = 0; i < 9; i++) { const t = i / 9 * 6.2832, c = Math.cos(t), s = Math.sin(t), w = 0.17; v.push(0, 0, 0, c * 0.62 - s * w, 0.2, s * 0.62 + c * w, c * 0.62 + s * w, 0.2, s * 0.62 - c * w, c * 0.62 - s * w, 0.2, s * 0.62 + c * w, c * 1.08, -0.22, s * 1.08, c * 0.62 + s * w, 0.2, s * 0.62 - c * w); } P.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); P.computeVertexNormals(); return P; })();
