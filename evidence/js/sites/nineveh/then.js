@@ -1,7 +1,7 @@
 // The Lachish room soon after it was built, about 700-690 BCE, while carvers still work on its south wall.
 // Rooms, doorways and the order of the reliefs are recorded [S]; people, lamps, paint and ceilings are imagined [C].
 import * as THREE from 'three';
-import { figure, FIG } from '../lachish/then.js';
+import { lampFolk, LAMPLIT, MOVE, SKIN } from '../../people.js';
 import * as T from '../hezekiah/tunnel.js';
 import * as P from './palace.js';
 import { ancientNineveh } from './city.js';
@@ -22,13 +22,10 @@ export async function build({ ground }) {
   inst(new THREE.DodecahedronGeometry(1, 0), Array.from({ length: 420 }, () => { const d = r() ** 2 * 1.5, k = 0.006 + r() ** 3 * 0.035, c = 0.8 + r() * 0.3; return { p: P.place(39.4 + r() * 3.6, -5.72 + d, k * 0.5), r: [r() * 6, r() * 6, r() * 6], k: [k * 1.4, k * 0.7, k], c: [0.68 * c, 0.63 * c, 0.53 * c] }; }));
   const box = new THREE.BoxGeometry(1, 1, 1), ry = P.heading(1, 0), wood = [0.26, 0.145, 0.06]; inst(box, [{ p: P.place(41.2, -4.35, 0.46), r: [0, ry, 0], k: [0.42, 0.05, 1.5], c: wood }, ...[[-0.6, -0.14], [-0.6, 0.14], [0.6, -0.14], [0.6, 0.14]].map(([s, u]) => ({ p: P.place(41.2 + s, -4.35 + u, 0.22), r: [0, ry, 0], k: [0.05, 0.44, 0.05], c: wood })), { p: P.place(41.0, -4.32, 0.515), r: [0, 0.6, 0], k: [0.03, 0.03, 0.30], c: [0.3, 0.29, 0.28] }, { p: P.place(41.5, -4.4, 0.53), r: [0, 1.2, 0], k: [0.09, 0.09, 0.15], c: [0.4, 0.26, 0.13] }]);
   // ---- people: two carvers, the official who oversees them, attendants, and guards at the doorway
-  const people = [ // s, u, faces (ds, du), pose, flags, speed, robe, second colour, skirt length
-    [40.1, -5.02, 0, -1, 7, 512 | 32, 2.5, '#a08a63', '#6d5637', 0.62], [42.4, -5.02, 0.15, -1, 7, 512 | 32, 2.1, '#8d7650', '#57432b', 0.62],
-    [41.0, -4.0, -0.25, -1, 0, 512, 1, '#8c2f22', '#d9b25e', 1.62], [42.0, -3.9, -0.5, -1, 8, 512, 1, '#c9b78f', '#2f4a78', 1.55],
-    [34.2, -3.5, -1, 0.1, 0, 2 | 64 | 256, 1, '#6f7f8c', '#7c2f22', 0.72], [34.2, 3.5, -1, -0.1, 0, 2 | 64 | 256, 1, '#6f7f8c', '#7c2f22', 0.72], [23.3, -4.3, -1, 0.1, 0, 2 | 64 | 256, 1, '#7a6a58', '#24456b', 0.72], [23.3, 4.3, -1, -0.1, 0, 2 | 64 | 256, 1, '#7a6a58', '#24456b', 0.72]];
-  const geo = figure(true), fm = T.propMaterial({ head: FIG, body: 'vec3 p=position,n=normal; pose(p,n);', instanced: true, colour: '(color*(aTint<.5?vec3(1.):aTint<1.5?instanceColor:aTint<2.5?vec3(aB.y):aTwo))' });
-  const crowd = new THREE.InstancedMesh(geo, fm, people.length), o = new THREE.Object3D(), A = [], B = [], C = []; people.forEach(([s, u, ds, du, pose, flags, speed, robe, two, skirt], i) => { o.position.copy(P.place(s, u, 0.005)); o.rotation.set(0, P.heading(ds, du), 0); o.updateMatrix(); crowd.setMatrixAt(i, o.matrix); crowd.setColorAt(i, new THREE.Color(robe)); A.push(pose, i * 2.1, speed, 0); B.push(flags, 0.95, 0, skirt); C.push(...lin(two)); });
-  for (const [n, v, k] of [['aA', A, 4], ['aB', B, 4], ['aTwo', C, 3]]) geo.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(v), k)); crowd.frustumCulled = false; below.add(crowd);
+  const people = [ // s, u, faces (ds, du), who, pace, clothes, second colour
+    [40.1, -5.02, 0, -1, 'carver', 5.5, '#a08a63', '#6d5637'], [42.4, -5.02, 0.15, -1, 'carver', 4.7, '#8d7650', '#57432b'], [41.0, -4.0, -0.25, -1, 'official', 1, '#d9b25e', '#8c2f22'], [42.0, -3.9, -0.5, -1, 'listener', 1, '#c9b78f', '#2f4a78'],
+    [34.2, -3.5, -1, 0.1, 'spearman', 1, '#7c2f22', '#a5813f'], [34.2, 3.5, -1, -0.1, 'spearman', 1, '#7c2f22', '#a5813f'], [23.3, -4.3, -1, 0.1, 'spearman', 1, '#24456b', '#8c6a35'], [23.3, 4.3, -1, -0.1, 'spearman', 1, '#24456b', '#8c6a35']];
+  below.add(await lampFolk(people.map(([s, u, ds, du, kind, pace, tunic, mantle], i) => { const p = P.place(s, u, 0.005); return { kind, x: p.x, y: p.y, z: p.z, ry: P.heading(ds, du), skin: SKIN[i % 4], hair: '#17110d', tunic, mantle, phase: i * 2.1, pace, move: kind === 'carver' ? MOVE.carve : MOVE.idle }; }), T.propMaterial(LAMPLIT), T.light.uTime));
   return {
     group, walk: P.walk, wideShadows: true,
     stands: [{ ...P.stand(39.3, 0, -1), id: 'room', name: 'The Lachish room', fov: 72 }, { ...P.stand(41.0, 88, -4), id: 'king', name: 'The king', fov: 58 }, { ...P.stand(29.6, 0, 4), id: 'lions', name: 'The lions', fov: 62 }, { ...P.stand(17.6, 0, 7), id: 'bulls', name: 'The bulls', fov: 60 }],

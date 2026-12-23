@@ -180,5 +180,5 @@ export async function loadEarth({ terrain = null, lon = 35.4, lat = 32, renderer
     if (shadow) shadow.visible = dist < 12000;
     for (const m of far) m.visible = alt > 5000; // beyond the horizon when flying low
   }
-  return { group, meta, center, setClear: r => { U.uClear.value = r; }, toWorld, localFrame, heightAt, groundAt, update };
+  return { group, meta, center, near: shadow, clear: U.uClear, setClear: r => { U.uClear.value = r; }, toWorld, localFrame, heightAt, groundAt, update };
 }

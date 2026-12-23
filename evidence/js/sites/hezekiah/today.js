@@ -5,7 +5,7 @@ import * as T from './tunnel.js';
 import { route, modernCity } from './surface.js';
 export async function build({ ground }) {
   const group = new THREE.Group(), below = new THREE.Group(), above = new THREE.Group(); group.add(below, above);
-  const rock = T.rockMaterial(), wall = T.passage(rock), line = route(ground, false); below.add(wall, T.water(), ...T.ends(rock)); above.add(line, ...modernCity(ground, await (await fetch(asset('hezekiah/buildings.json'))).json()));
+  const rock = T.rockMaterial(), wall = T.passage(rock), line = route(ground, false); below.add(wall, T.water(), ...T.ends(rock)); above.add(line, ...await modernCity(ground, await (await fetch(asset('hezekiah/buildings.json'))).json()));
   const L = T.walk.length, F = T.FIND_S, out = T.path.dir(F), side = T.SIDE, r = T.right(F).multiplyScalar(side), w = T.half(F, side);
   // daylight from the Siloam end, and one small lamp on the inscription's wall so that it can be found
   const lamps = [{ s: L, p: T.place(L - 0.3, 0, 2.6), color: [3.0, 2.8, 2.45], reach: 13, steady: true }, { s: L, p: T.place(L - 1.2, 0, 1.2), color: [0.7, 0.65, 0.55], reach: 8, steady: true }, { s: F, p: T.place(F - 0.35, -side * 0.12, 1.75), color: [0.62, 0.46, 0.27], reach: 3.2, steady: true }, { s: 1, p: T.place(1.2, 0, 1.9), color: [0.8, 0.62, 0.4], reach: 6, steady: true }];

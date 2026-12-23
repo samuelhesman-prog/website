@@ -82,10 +82,10 @@ export function rockMaterial() {
 }
 const IN = '#include <common>\n';
 /** plain painted things: people, lamps, baskets, stones. Vertex colours, the same lamps. */
-export function propMaterial({ head = '', body = 'vec3 p=position,n=normal;', instanced = false, map = null, colour = 'color' } = {}) {
+export function propMaterial({ head = '', body = 'vec3 p=position,n=normal;', instanced = false, map = null, colour = 'color', fragHead = '', grain = '' } = {}) {
   const inst = instanced ? 'p=(instanceMatrix*vec4(p,1.)).xyz; n=mat3(instanceMatrix)*n;' + (colour === 'color' ? ' tint=instanceColor;' : '') : '';
   return new THREE.ShaderMaterial({ uniforms: { ...light, map: { value: map } }, vertexColors: true, side: THREE.DoubleSide, vertexShader: `${IN} ${head} varying vec3 vP,vN,vC; varying vec2 vUv; void main(){ ${body} vec3 tint=vec3(1.); ${inst} vec4 w=modelMatrix*vec4(p,1.); vP=w.xyz; vN=mat3(modelMatrix)*n; vUv=uv; vC=${map ? 'vec3(1.)' : colour}*tint; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `varying vec3 vP,vN,vC; varying vec2 vUv; uniform sampler2D map; ${LIGHT} void main(){ vec3 V=normalize(uEye-vP),N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 s,a=lit(vP,N,V,18.,s); vec3 c=vC${map ? '*texture2D(map,vUv).rgb*1.35' : ''}; c=c*a+s*.05; float alpha=1.; ${OUT} }` });
+    fragmentShader: `varying vec3 vP,vN,vC; varying vec2 vUv; uniform sampler2D map; ${fragHead} ${LIGHT} void main(){ vec3 V=normalize(uEye-vP),N=normalize(vN); if(!gl_FrontFacing) N=-N; vec3 s,a=lit(vP,N,V,18.,s); vec3 c=vC${map ? '*texture2D(map,vUv).rgb*1.35' : ''}; ${grain} c=c*a+s*.05; float alpha=1.; ${OUT} }` });
 }
 
 // ---------------------------------------------------------------- the rock-cut passage

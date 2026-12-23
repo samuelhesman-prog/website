@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { place } from './palace.js';
 import PLAN from './plan.js';
 import { breathe } from '../../earth.js';
+import { photos, SURFACE, TILT } from '../../surfaces.js';
+import { plant as grove } from '../../trees.js';
 import { NOISE, noise } from '../hezekiah/tunnel.js';
 
 const inside = (poly, x, z) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, b] = poly[i], [d, e] = poly[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) c = !c; } return c; };
@@ -17,12 +19,12 @@ const lin = h => new THREE.Color(h);
 const PLAIN = 0, HOUSE = 1, PALACE = 2, STONE = 3, DOOR = 4, PAVED = 5, SMOOTH = 6;
 
 /** one material for everything built: plaster, brick courses, painted bands, doors and roof edges are drawn on the faces, in metres, and fade out before they get too small to see */
-function skin() {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1 });
-  m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK; varying vec3 vL,vS,vF,vW; varying float vK;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz)); vL=position*vS; vF=normal; vK=aK; vW=(instanceMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL,vS,vF,vW; varying float vK; ${NOISE}
+async function skin() {
+  const m = new THREE.MeshStandardMaterial({ roughness: 1 }), P = await photos('plaster', 'soil', 'blocks');
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, P);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK; varying vec3 vL,vS,vF,vW; varying float vK; varying mat3 vM;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz)); vM=normalMatrix*mat3(instanceMatrix[0].xyz/vS.x,instanceMatrix[1].xyz/vS.y,instanceMatrix[2].xyz/vS.z); vL=position*vS; vF=normal; vK=aK; vW=(instanceMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL,vS,vF,vW; varying float vK; varying mat3 vM; ${NOISE} ${SURFACE(['plaster','soil','blocks'])}
       float ln(float x,float w,float p){ return 1.-smoothstep(w,w+p,abs(x)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { vec3 c=diffuseColor.rgb, f=abs(vF); int k=int(vK+.5); float p=max(length(fwidth(vW))*.7,.01), g=n2(vW.xz*.35+vW.y*.21)*.5+n2(vW.xz*1.7+vW.y*1.3)*.3+n2(vW.xz*.07)*.4; bool top=f.y>.5;
@@ -40,7 +42,8 @@ function skin() {
             float a=t-1.25; c=mix(c,vec3(.72,.62,.42),ln(a-.85,.95,p)); c=mix(c,vec3(.025,.075,.24),ln(a-.85,.72,p)); float q=length(vec2((fract(u/1.7)-.5)*1.7,a-.85)); c=mix(c,vec3(.80,.74,.60),ln(q,.42,p)*(1.-smoothstep(.4,1.2,p))); c=mix(c,vec3(.62,.36,.05),ln(q,.15,p)*(1.-smoothstep(.3,.8,p))); }
           if(k==3){ float r=floor(y/1.1), a=abs(fract(y/1.1)-.5)*1.1, b=abs(fract(u/2.4+r*.5)-.5)*2.4; c*=1.-.28*max(ln(a-.55,.04,p),ln(b-1.2,.04,p))*(1.-smoothstep(.3,1.,p)); c*=.92+.16*n2(vec2(r*3.1,floor(u/2.4+r*.5)*5.3)); }
           if(k==4){ float r=hw-.55, h=vS.y-hw, d=y<h?abs(u)-r:length(vec2(u,y-h))-r; vec3 rim=mix(vec3(.03,.09,.27),vec3(.74,.62,.36),step(.5,fract((y<h?y:atan(u,y-h)*r)/.9))*.8); float w=1.-smoothstep(.0,p+.05,d-.5); c=mix(c,rim,w); c=mix(c,vec3(.016,.012,.010)*(1.+2.*(1.-y/vS.y)),1.-smoothstep(0.,p+.03,d)); } }
-        diffuseColor.rgb=c; }`);
+        vec3 o=vL+fract(vS.zxy*3.71)*5.; if(k==3||k==5) c*=face3(uS_blocks,o,vF,9.,.5); else if(k!=4&&k!=6) c*=top?flat2(uS_soil,vW.xz,5.5,.7):face3(uS_plaster,o,vF,4.5,1.)*face3(uS_soil,o,vF,13.,.45);
+        diffuseColor.rgb=c; }`).replace('#include <normal_fragment_maps>', TILT('vM'));
   };
   return m;
 }
@@ -208,14 +211,11 @@ export async function ancientNineveh(ground) {
 
   await breathe();
   // ---------------------------------------------------------------- to the graphics card
-  const o = new THREE.Object3D(), col = new THREE.Color(), out = [], mat = skin(), cube = new THREE.BoxGeometry(1, 1, 1);
+  const o = new THREE.Object3D(), col = new THREE.Color(), out = [], mat = await skin(), cube = new THREE.BoxGeometry(1, 1, 1);
   const step = new THREE.Shape([[-0.5, 0], [0.5, 0], [0.5, 0.36], [0.3, 0.36], [0.3, 0.7], [0.12, 0.7], [0.12, 1], [-0.12, 1], [-0.12, 0.7], [-0.3, 0.7], [-0.3, 0.36], [-0.5, 0.36]].map(p => new THREE.Vector2(...p))), merlon = new THREE.ExtrudeGeometry(step, { depth: 1, bevelEnabled: false }); merlon.translate(0, -0.5, -0.5);
   const send = (geo, L, shadow = true) => { const g = geo.clone(), m = new THREE.InstancedMesh(g, mat, L.length); g.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(L.map(b => b[8])), 1)); L.forEach(([x, y, z, w, h, d, ry, c, , s], i) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(w, h, d); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.copy(c).multiplyScalar(s)); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); out.push(m); };
   for (const L of Object.values(groups)) { send(cube, L); await breathe(); } const lift = L => L.map(b => { b[1] += b[4] / 2; return b; }); send(merlon, lift(teeth.fine)); send(cube, lift(teeth.far));
-  const green = ['#47592a', '#566631', '#3a4d24', '#5f6b38'].map(lin), leaf = new THREE.MeshStandardMaterial({ roughness: 1 }), plant = (geo, L, up, sx, sy, colours, m0 = leaf) => { const m = new THREE.InstancedMesh(geo, m0, L.length); L.forEach(([x, z, s], i) => { o.position.set(x, ground(x, z) + s * up, z); o.rotation.set(0, i * 2.4, 0); o.scale.set(s * sx, s * sy, s * sx); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.copy(colours[i % colours.length]).multiplyScalar(0.8 + (i * 0.37 % 1) * 0.4)); }); m.castShadow = true; m.computeBoundingSphere(); out.push(m); };
-  const bush = new THREE.IcosahedronGeometry(1, 1), far = new THREE.IcosahedronGeometry(1, 0); for (const g of [bush, far]) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.72 + 0.62 * noise(x * 1.9 + 7, z * 1.9 + y * 2.3 + 5); p.setXYZ(i, x * k, y * k, z * k); g.attributes.normal.setXYZ(i, x, y, z); } }
-  const crown = (() => { const v = [], P = new THREE.BufferGeometry(); for (let i = 0; i < 9; i++) { const t = i / 9 * 6.2832, c = Math.cos(t), s = Math.sin(t), w = 0.17; v.push(0, 0, 0, c * 0.62 - s * w, 0.2, s * 0.62 + c * w, c * 0.62 + s * w, 0.2, s * 0.62 - c * w, c * 0.62 - s * w, 0.2, s * 0.62 + c * w, c * 1.08, -0.22, s * 1.08, c * 0.62 + s * w, 0.2, s * 0.62 - c * w); } P.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); P.computeVertexNormals(); return P; })();
-  const close = t => Math.hypot(t[0] - 50, t[1] + 200) < 620; plant(bush, trees.filter(close), 0.62, 0.62, 0.7, green); plant(far, trees.filter(t => !close(t)), 0.62, 0.68, 0.76, green); plant(crown, palms, 1.75, 0.62, 0.62, green, new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide })); plant(new THREE.CylinderGeometry(0.05, 0.075, 1, 5, 1, true), palms, 0.85, 1, 1.85, [lin('#6b543a')]);
+  const planted = await grove([...trees.map(([x, z, s], i) => ({ kind: i % 7 === 3 ? 'cypress' : i % 3 ? 'broad' : 'olive', x, y: ground(x, z), z, h: s * (i % 7 === 3 ? 1.75 : 1.35), tone: 0.85 + (i * 0.37 % 1) * 0.3 })), ...palms.map(([x, z, s], i) => ({ kind: 'palm', x, y: ground(x, z), z, h: s * 2.25, tone: 0.85 + (i * 0.37 % 1) * 0.3 }))], { eyes: [[50, -200]], near: [0, 480] }); out.push(planted);
   const P = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.82, 1, 1, 10), new THREE.MeshStandardMaterial({ roughness: 1, color: '#6d3f22' }), cols.length); cols.forEach(([x, z, y, h, w], i) => { o.position.set(x, y + h / 2, z); o.rotation.set(0, 0, 0); o.scale.set(w, h, w); o.updateMatrix(); P.setMatrixAt(i, o.matrix); }); P.castShadow = true; P.computeBoundingSphere(); out.push(P);
   out.stats = Object.fromEntries([...Object.entries(groups), ...Object.entries(teeth), ['trees', trees], ['palms', palms]].map(([k, v]) => [k, v.length])); return out;
 }
