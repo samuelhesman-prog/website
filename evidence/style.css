@@ -15,9 +15,9 @@ h1,h2{font-family:var(--serif);font-weight:400;margin:0;text-wrap:balance}
 #hub{position:absolute;left:var(--side);top:50%;transform:translateY(-50%);width:min(340px,38vw);transition:opacity .5s,visibility .5s}
 #hub h1{font-size:clamp(34px,4.4vw,60px);line-height:1.04}#hub p{margin:12px 0 22px;font-size:17px;color:#d9d3c6}
 #site-home{display:inline-block;margin-bottom:14px;color:#cfc8ba;font-size:15px;text-decoration:none}#site-home:hover{color:#fff;text-decoration:underline}
-#places{list-style:none;margin:0;padding:0;border-top:1px solid #f6f0e433}
-#places button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #f6f0e433;border-radius:0;padding:13px 6px;white-space:normal}
-#places button:hover,#places button.on{background:#f6f0e414}#places b{display:block;font:400 23px/1.2 var(--serif)}#places span{color:#cfc8ba}
+#places{list-style:none;margin:0;padding:0;border-top:1px solid #f6f0e433;max-height:calc(100vh - 230px);overflow-y:auto;scrollbar-width:thin}
+#places button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #f6f0e433;border-radius:0;padding:clamp(5px,1.05vh,13px) 6px;white-space:normal}
+#places button:hover,#places button.on{background:#f6f0e414}#places b{display:block;font:400 21px/1.2 var(--serif)}#places span{color:#cfc8ba}
 .marker{position:absolute;left:0;top:0;font:400 18px/1 var(--serif);padding:8px 13px;border-color:var(--accent);background:#0b0d14d9;transition:opacity .25s,background .15s}
 .marker:hover,.marker.on{background:var(--accent);color:#17130b}
 #leaders{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#leaders line{stroke:var(--accent);stroke-width:1.2}#leaders circle{fill:var(--accent)}#leaders .ring{fill:none;stroke:var(--accent)}
@@ -26,6 +26,8 @@ h1,h2{font-family:var(--serif);font-weight:400;margin:0;text-wrap:balance}
 #labels{position:absolute;inset:0;pointer-events:none}
 .label{position:absolute;left:0;top:0;opacity:0;white-space:nowrap;font:italic 17px/1 var(--serif);text-indent:12px;text-shadow:0 0 3px #0a0d14,0 1px 8px #0a0d14cc}
 .label::before{content:"";position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--ink);box-shadow:0 0 4px #000}
+.label.land{font:600 14px/1 ui-sans-serif,system-ui,sans-serif;letter-spacing:.17em;text-transform:uppercase;text-indent:0;color:#f3e6c8}.label.land::before{display:none}
+.label.city{font-size:16px}.label.city::before{width:5px;height:5px;left:-2.5px;top:-2.5px}
 .label.site{font-style:normal;font-size:20px}.label.site::before{background:var(--accent);width:9px;height:9px;left:-4.5px;top:-4.5px}
 #wait{position:absolute;left:0;right:0;bottom:84px;margin:0;text-align:center;font-size:18px;opacity:0;transition:opacity .4s;pointer-events:none;text-shadow:0 1px 3px #000a,0 2px 22px #000b}
 #caption{position:absolute;left:var(--side);bottom:84px;max-width:min(620px,86vw);opacity:0;pointer-events:none;text-shadow:0 1px 3px #000a,0 2px 22px #000b}
@@ -64,7 +66,7 @@ h1,h2{font-family:var(--serif);font-weight:400;margin:0;text-wrap:balance}
 #loading{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#020309;transition:opacity 1s,visibility 1s}
 #loading.done{opacity:0;visibility:hidden;pointer-events:none}.track{display:block;width:200px;height:2px;background:#ffffff26}.track i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 @media(max-width:760px){
- #hub{top:auto;bottom:18px;transform:none;width:auto;right:var(--side)}#hub h1{font-size:34px}#hub p{margin:6px 0 10px}#places button{padding:9px 4px}
+ #hub{top:auto;bottom:18px;transform:none;width:auto;right:var(--side)}#hub h1{font-size:34px}#hub p{margin:6px 0 10px}#places{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;max-height:none}#places button{padding:10px 4px}#places b{font-size:19px}#places span{display:none}
  #eras{top:12px}#eras button{padding:7px 11px;font-size:16px}#full{display:none}#controls{flex-wrap:wrap;gap:8px}#controls input{min-width:120px}#caption{bottom:112px}#views{flex-wrap:wrap}button{padding:7px 10px}
  #text-panel,#facts-panel{top:auto;bottom:158px;left:10px;right:10px;width:auto;max-height:42%}#lines .h{font-size:19px}#artifact header{top:14px;bottom:auto;max-width:90vw}#artifact header h2{font-size:28px}#obj-hint{bottom:150px;left:var(--side);right:auto}#stage:is([data-mode=stand],[data-mode=above]) #caption{bottom:204px}#obj-close{margin:0}
  #walk{bottom:auto;top:46%}

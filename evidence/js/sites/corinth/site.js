@@ -7,7 +7,7 @@ const wide = [{ name: 'Theatre side', lon: 22.8790, lat: 37.9060, h: 78, dist: 6
 export default {
   id: 'corinth', name: 'Corinth', kind: 'The tribunal and the name Erastus', lon: 22.8798, lat: 37.9055, tag: [26, -92],
   eras: [
-    { id: 'then', name: 'Then', when: 'about 51 CE', terrain: 'corinth/terrain-then.json', model: async ground => (await import('./then.js')).build({ ground }), overviews: wide,
+    { id: 'then', name: 'Then', when: 'about 51 CE', terrain: 'corinth/terrain-then.json', movingShadows: true, model: async ground => (await import('./then.js')).build({ ground }), overviews: wide,
       caption: { from: 34, to: 1e9, title: 'Corinth', sub: 'About 51 CE · Paul’s case comes before Gallio · Reconstruction' },
       about: `<p><b>The moment.</b> Paul has been in Corinth for many months. His opponents bring him before the governor, Gallio, who refuses to hear the case (Acts 18:12–17). In this scene Paul is about to speak.</p>
         <blockquote class="scripture">${verses['Acts 18:12–17']} <cite>(Acts 18:12–17, ESV)</cite></blockquote>

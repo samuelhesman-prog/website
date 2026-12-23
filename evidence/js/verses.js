@@ -16,6 +16,8 @@ export const verses = {
   // Corinth
   'Romans 16:23': 'Gaius, who is host to me and to the whole church, greets you. Erastus, the city treasurer, and our brother Quartus, greet you.',
   'Acts 18:12–17': 'But when Gallio was proconsul of Achaia, the Jews made a united attack on Paul and brought him before the tribunal, saying, “This man is persuading people to worship God contrary to the law.” But when Paul was about to open his mouth, Gallio said to the Jews, “If it were a matter of wrongdoing or vicious crime, O Jews, I would have reason to accept your complaint. But since it is a matter of questions about words and names and your own law, see to it yourselves. I refuse to be a judge of these things.” And he drove them from the tribunal. And they all seized Sosthenes, the ruler of the synagogue, and beat him in front of the tribunal. But Gallio paid no attention to any of this.',
+  // Gath
+  '1 Samuel 17:4': 'And there came out from the camp of the Philistines a champion named Goliath of Gath, whose height was six cubits and a span.',
   // Tel Dan
   '2 Kings 8:28': 'He went with Joram the son of Ahab to make war against Hazael king of Syria at Ramoth-gilead, and the Syrians wounded Joram.',
 };

@@ -8,9 +8,10 @@ const one = async name => { list ??= fetch(asset('people/people.json')).then(r =
 /** names of the figures wanted → {name: [finest … lightest]} */
 export const loadPeople = async (names = [...MEN, ...WOMEN, ...CHILDREN, 'seated']) => Object.fromEntries(await Promise.all(names.map(async n => [n, await (got[n] ??= one(n))])));
 export const SCALE = 32767 / 12000;      // baked in steps of 1/12000 m
-export const MOVE = { still: 0, walk: 1, pass: 2, pick: 3, carve: 4, sling: 5, idle: 6 };
+export const MOVE = { still: 0, walk: 1, pass: 2, pick: 3, carve: 4, sling: 5, idle: 6, talk: 7 };
 // aMove: phase, pace (radians a second), size, kind of movement (MOVE). Arms and what they hold carry their share in aKind.z.
-const MOVING = `attribute vec4 aKind, aMove; uniform float uTime;
+const MOVING = `attribute vec4 aKind, aMove, aHead; uniform float uTime;
+  float h1(float x){ return fract(sin(x*91.37)*4371.3); }
   void sw(inout vec3 p,inout vec3 n,vec2 v,float a){ float c=cos(a),s=sin(a); vec2 q=p.yz-v; p.yz=v+vec2(q.x*c+q.y*s,-q.x*s+q.y*c); n.yz=vec2(n.y*c+n.z*s,-n.y*s+n.z*c); }
   void ty(inout vec3 p,inout vec3 n,vec2 v,float a){ float c=cos(a),s=sin(a); vec2 q=p.xz-v; p.xz=v+vec2(q.x*c+q.y*s,-q.x*s+q.y*c); n.xz=vec2(n.x*c+n.z*s,-n.x*s+n.z*c); }
   vec4 kindOf(){ float side=floor(aKind.x/16.+.02); return vec4(aKind.x-side*16.,aKind.y/255.,side>.5?0.:aKind.z/255.,aKind.w/255.); }
@@ -20,7 +21,12 @@ const MOVING = `attribute vec4 aKind, aMove; uniform float uTime;
     if(m==3){ if(arm>0.) sw(p,n,sh,((.35+1.0*s)*aMove.z-(aMove.z<.7?.38:0.))*arm); sw(p,n,hip,(-.40+.30*s)*aMove.z*up); }   // swinging a pick
     if(m==4){ if(arm>0.&&L<0.) sw(p,n,sh,.26*max(-.5,s)*aMove.z*arm); if(up>0.) sw(p,n,hip,.015*s*up); }   // mallet on chisel
     if(m==5&&k>8.5&&k<9.5) ty(p,n,vec2(-.28,.09),uTime*9.+aMove.x);
-    if(m==6||m==5) p.x+=.010*sin(uTime*.8+aMove.x)*max(0.,p.y-.8); }`;
+    if(m==6||m==7||m==5){ float t=uTime*aMove.y, f=aMove.x, still=m==5?.4:1.;
+      if(aHead.w>0.){ float b=t*.23+f*3.1,i=floor(b),g=smoothstep(0.,.16,b-i),a=mix(h1(i-1.+f),h1(i+f),g)-.5; vec2 c=p.xz-aHead.xz; float w=smoothstep(aHead.y-.05,aHead.y+.07,p.y)*(1.-smoothstep(.17,.27,length(c)))*(1.-arm);   // looks one way, rests, looks another
+        ty(p,n,aHead.xz,a*1.15*aHead.w*w); sw(p,n,vec2(aHead.y,aHead.z),(.05*sin(t*.9+f)+(m==7?.05*sin(t*3.1+f):0.))*w*aHead.w); }
+      if(m==7&&arm>0.&&L<0.){ float g=smoothstep(-.1,.7,sin(t*.42+f*2.)); sw(p,n,sh,(.13+.11*sin(t*2.3+f)+.05*sin(t*3.7))*g*arm); }   // a hand that makes the point, then drops
+      ty(p,n,vec2(0.),.085*sin(t*.41+f*1.7)*smoothstep(.55,1.25,p.y)*still);
+      p.z+=.005*sin(t*1.45+f)*smoothstep(.95,1.25,p.y); p.x+=.024*sin(t*.53+f)*smoothstep(0.,1.,p.y)*still; } }`;
 /** one material for all: skin, hair, cloth with a woven grain, leather, eyes, scale coats, iron; colours come from each person */
 export function peopleMaterial(uTime = { value: 0 }) {
   const m = new THREE.MeshStandardMaterial({ roughness: .85, side: THREE.DoubleSide });
@@ -64,23 +70,36 @@ export async function lampFolk(list, material, uTime, level = 0) {
 }
 const c3 = new THREE.Color(), KEYS = ['skin', 'hair', 'tunic', 'mantle'], phone = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 export const MEN = ['talker', 'listener', 'elder', 'youth', 'walker', 'porter'], WOMEN = ['woman', 'matron', 'jarbearer'], CHILDREN = ['girl', 'boy'];
+const heads = new Map(), HOLDS = new Set(['jarbearer', 'porter', 'archer', 'bowman', 'slinger']);   // these carry something by the head, so it stays put
+const headOf = (kind, levels) => { if (!heads.has(kind)) { let r = [0, 0, 0, 0]; for (const g of levels) { const k = g.getAttribute('aKind'), p = g.getAttribute('position'); let n = 0, x = 0, y = 0, z = 0; for (let i = 0; i < k.count; i++) if (k.getX(i) % 16 === 5) { n++; x += p.getX(i); y += p.getY(i); z += p.getZ(i); } if (n) { r = [x / n * SCALE, y / n * SCALE - .15, z / n * SCALE - .085, HOLDS.has(kind) ? 0 : 1]; break; } } heads.set(kind, r); } return heads.get(kind); };
 /** who can walk: the others stand still or sit */
 export const WALKERS = ['youth', 'listener', 'elder', 'porter', 'woman', 'jarbearer', 'matron', 'girl'];
 /** Many people at once. Each is drawn with a finer or lighter body by distance from the eye. */
 export class Crowd {
-  constructor(pack, reach = phone ? [3.5, 13, 50] : [5, 19, 65], lamplit = null) { this.pack = pack; this.reach = reach; this.lamplit = lamplit; this.folk = []; this.group = new THREE.Group(); this.at = new THREE.Vector3(1e9, 0, 0); this.uTime = { value: 0 }; }
+  constructor(pack, reach = phone ? [3.5, 13, 50] : [5, 19, 65], lamplit = null) { this.pack = pack; this.reach = reach; this.lamplit = lamplit; this.folk = []; this.lanes = []; this.group = new THREE.Group(); this.at = new THREE.Vector3(1e9, 0, 0); this.uTime = { value: 0 }; }
   /** p: {kind, x, y, z, ry, s, skin, hair, tunic, mantle, move: MOVE.…, phase, pace, amp, roams: changes place}. walk: pace → a walker who roams */
-  add(p) { p.s ??= 1; p.ry ??= 0; p.phase ??= 0; if (p.walk) { p.move = MOVE.walk; p.pace = p.walk; p.roams = true; } p.move ??= MOVE.idle; p.pace ??= 1; p.amp ??= p.move === MOVE.walk ? .4 : 1; p.rgb = KEYS.flatMap(k => p[k]?.isColor ? p[k].toArray() : Array.isArray(p[k]) ? p[k] : c3.set(p[k] ?? '#888888').toArray()); this.folk.push(p); return p; }
+  add(p) { p.s ??= 1; p.ry ??= 0; p.phase ??= this.folk.length * 2.39996 % 6.28318; if (p.walk) { p.move = MOVE.walk; p.pace = p.walk; p.roams = true; } p.move ??= p.kind === 'talker' ? MOVE.talk : MOVE.idle; p.pace ??= .85 + (this.folk.length * .618 % 1) * .3; p.amp ??= p.move === MOVE.walk ? .4 : 1; p.rgb = KEYS.flatMap(k => p[k]?.isColor ? p[k].toArray() : Array.isArray(p[k]) ? p[k] : c3.set(p[k] ?? '#888888').toArray()); this.folk.push(p); return p; }
+  /** People walking up one side of a line and back down the other, all at one speed, so nobody meets anybody. half: metres from the middle; height(x, z); make(i) → a person; eyes: [[x, z], …] to keep clear of */
+  stroll(line, { n, half = 1.4, speed = 1.15, height, make, eyes = [], clear = .62 }) {
+    const off = d => line.map(([x, z], i) => { const [a, b] = line[Math.max(0, i - 1)], [c, e] = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(c - a, e - b) || 1; return [x - (e - b) / l * d, z + (c - a) / l * d]; });
+    const cap = (i, j, s) => { const [x, z] = line[i], [a, b] = line[j], l = Math.hypot(x - a, z - b) || 1; return [x + (x - a) / l * half * s, z + (z - b) / l * half * s]; }, e = line.length - 1;
+    const c = new THREE.CatmullRomCurve3([...off(half), cap(e, e - 1, 1), ...off(-half).reverse(), cap(0, 1, 1)].map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal'), L = c.getLength(), P = c.getSpacedPoints(Math.max(12, Math.round(L / .8))).map(v => {
+      for (const [x, z] of eyes) { const d = Math.hypot(v.x - x, v.z - z); if (d < 1.7) { const k = 1.7 / (d || 1); v.x = x + (v.x - x) * k; v.z = z + (v.z - z) * k; } } return [v.x, height(v.x, v.z), v.z]; });
+    const lane = { P, L, v: speed, who: [], clear }; for (let i = 0; i < n; i++) { const q = make(i); Object.assign(q, { x: P[0][0], y: P[0][1], z: P[0][2], move: MOVE.walk, amp: .40, pace: speed * 4.4, roams: true }); this.add(q); lane.who.push([q, (i + (i * .618 % 1) * .55) / n * L]); }
+    this.lanes.push(lane);
+  }
+  step(t) { for (const { P, L, v, who } of this.lanes) for (const [q, at] of who) { const f = (at + v * t) % L / L * (P.length - 1), i = Math.min(P.length - 2, f | 0), k = f - i, a = P[i], b = P[i + 1], c = P[i + 2] ?? P[1], X = (b[0] - a[0]) * (1 - k) + (c[0] - b[0]) * k, Z = (b[2] - a[2]) * (1 - k) + (c[2] - b[2]) * k; q.x = a[0] + (b[0] - a[0]) * k; q.y = a[1] + (b[1] - a[1]) * k; q.z = a[2] + (b[2] - a[2]) * k; q.ry = Math.atan2(X, Z); } }
   build() {
-    const mat = this.lamplit ?? peopleMaterial(this.uTime), depth = this.lamplit ? null : movingShadow(this.uTime), by = {}; for (const p of this.folk) (by[p.kind] ??= []).push(p); this.sets = [];
-    for (const [kind, list] of Object.entries(by)) this.sets.push({ list, roams: list.some(p => p.roams), m: this.pack[kind].map(src => {
+    if (this.lanes.length) this.folk = this.folk.filter(p => p.roams || p.stays || !this.lanes.some(l => l.P.some(q => Math.abs(q[0] - p.x) < l.clear && Math.abs(q[2] - p.z) < l.clear && Math.abs(q[1] - p.y) < 1.5)));   // nobody stands in the way
+    const mat = this.lamplit ?? peopleMaterial(this.uTime), depth = this.lamplit ? null : movingShadow(this.uTime), by = {}; for (const p of this.folk) (by[p.kind + (p.roams ? '|walks' : '')] ??= []).push(p); this.sets = [];
+    for (const [key, list] of Object.entries(by)) { const kind = key.split('|')[0], hd = headOf(kind, this.pack[kind]); this.sets.push({ list, roams: list.some(p => p.roams), m: this.pack[kind].map(src => {
       const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'aKind']) g.setAttribute(k, src.getAttribute(k)); g.setIndex(src.index); g.boundingSphere = src.boundingSphere;
-      const at = KEYS.map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3); g.setAttribute('c' + k[0].toUpperCase() + k.slice(1), a); return a; }), w = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4); g.setAttribute('aMove', w);
-      const m = new THREE.InstancedMesh(g, mat, list.length); m.count = 0; m.castShadow = m.receiveShadow = !this.lamplit; m.frustumCulled = false; m.userData = { at, w, shade: !this.lamplit && list.every(p => p.move === MOVE.idle || p.move === MOVE.still) }; if (depth) m.customDepthMaterial = depth; this.group.add(m); return m; }) });
+      const at = KEYS.map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3); g.setAttribute('c' + k[0].toUpperCase() + k.slice(1), a); return a; }), w = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4); g.setAttribute('aMove', w); const hs = new Float32Array(list.length * 4); for (let i = 0; i < list.length; i++) hs.set(hd, i * 4); g.setAttribute('aHead', new THREE.InstancedBufferAttribute(hs, 4));
+      const m = new THREE.InstancedMesh(g, mat, list.length); m.count = 0; m.castShadow = m.receiveShadow = !this.lamplit; m.frustumCulled = false; m.userData = { at, w, same: key !== kind && !!by[kind], shade: !this.lamplit && list.every(p => p.move === MOVE.idle || p.move === MOVE.talk || p.move === MOVE.still) }; if (depth) m.customDepthMaterial = depth; this.group.add(m); return m; }) }); }
     return this.group;
   }
   update(t, camera) {
-    this.uTime.value = t; if (!this.sets || !camera) return; const c = camera.position, F = this.ahead ??= new THREE.Vector3(), D = this.dir ??= new THREE.Vector3(); let wide = -2;   // wide: cosine of the cone the eye takes in, with room to spare
+    this.uTime.value = t; if (!this.sets || !camera) return; this.step(t); const c = camera.position, F = this.ahead ??= new THREE.Vector3(), D = this.dir ??= new THREE.Vector3(); let wide = -2;   // wide: cosine of the cone the eye takes in, with room to spare
     if (camera.isCamera) { camera.getWorldDirection(D); const h = Math.tan(camera.fov * Math.PI / 360); wide = Math.cos(Math.min(3.1, Math.atan(h * Math.hypot(1, camera.aspect)) + .26)); }
     const moved = this.at.distanceToSquared(c) > 1 || (wide > -2 && F.dot(D) < .9945) || Math.abs(wide - (this.wide ?? 9)) > .03; if (moved) { this.at.copy(c); F.copy(D); this.wide = wide; }
     const R = this.reach;
