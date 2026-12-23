@@ -11,6 +11,8 @@ export const verses = {
   '2 Chronicles 26:14': 'And Uzziah prepared for all the army shields, spears, helmets, coats of mail, bows, and stones for slinging.',
   // Hezekiah's Tunnel
   '2 Kings 20:20': 'The rest of the deeds of Hezekiah and all his might and how he made the pool and the conduit and brought water into the city, are they not written in the Book of the Chronicles of the Kings of Judah?',
+  // Delphi
+  'Acts 18:12': 'But when Gallio was proconsul of Achaia, the Jews made a united attack on Paul and brought him before the tribunal,',
   // Tel Dan
   '2 Kings 8:28': 'He went with Joram the son of Ahab to make war against Hazael king of Syria at Ramoth-gilead, and the Syrians wounded Joram.',
 };

@@ -67,7 +67,7 @@ function draw(p, life = 0) {
   const dark = p.dark ?? 0; if (dark !== shade) $('dark').style.opacity = shade = dark;
   sun.castShadow = !!site && near && !p.inside;
   if (site) {
-    site.model.group.visible = near; if (site.model.walk) site.earth.group.visible = !p.inside; if (near) site.model.update(life, camera, !!p.inside); for (const f of site.finds) { f.obj.visible = near; const h = f.obj.userData.halo; h.material.uniforms.t.value = life; h.visible = (mode === 'stand' || mode === 'moving' || mode === 'flight') && p.dist < 200 && within(f); }
+    site.model.group.visible = near; if (site.model.clearRadius) site.earth.setClear(near ? site.model.clearRadius : 0); if (site.model.walk) site.earth.group.visible = !p.inside; if (near) site.model.update(life, camera, !!p.inside); for (const f of site.finds) { f.obj.visible = near; const h = f.obj.userData.halo; h.material.uniforms.t.value = life; h.visible = (mode === 'stand' || mode === 'moving' || mode === 'flight') && p.dist < 200 && within(f); }
     // tight shadows around someone standing, wide ones from the air
     const small = site.model.clearRadius && site.model.clearRadius < 80, k = clamp((Math.log(Math.max(p.dist, 60)) - Math.log(60)) / Math.log(6)), wide = site.model.wideShadows && p.dist > 200 ? Math.min(1700, 380 * 1.4 ** Math.max(0, Math.ceil(Math.log(p.dist / 420) / Math.log(1.4)))) : 0, size = small ? 75 : wide || 95 + 205 * k, c = sun.shadow.camera, st = standing ?? site.stands[0];
     sun.target.position.set(st.x * (1 - k) * (small ? 0 : 0.85), 0, st.z * (1 - k) * (small ? 0 : 0.85)); sun.position.copy(sunDir).multiplyScalar(900 + wide).add(sun.target.position); sun.target.updateMatrixWorld();
@@ -247,7 +247,7 @@ const textNote = $('text-note').textContent;
 function describe({ data: d }) {
   $('lines').replaceChildren(); $('facts').replaceChildren(); $('essays').replaceChildren(); $('verse').replaceChildren(); (d.lines ?? []).forEach(([he, en], i) => {
   const li = document.createElement('li'), b = document.createElement('button'); b.setAttribute('aria-pressed', false);
-  const n = Object.assign(document.createElement('span'), { className: 'n', textContent: i + 1 }), h = Object.assign(document.createElement('span'), { className: 'h', lang: d.lang ?? 'arc' }), e = Object.assign(document.createElement('span'), { className: 'e', textContent: en });
+  const n = Object.assign(document.createElement('span'), { className: 'n', textContent: i + (d.first ?? 1) }), h = Object.assign(document.createElement('span'), { className: 'h', lang: d.lang ?? 'arc' }), e = Object.assign(document.createElement('span'), { className: 'e', textContent: en });
   he.split(/(\{.*?\})/).filter(Boolean).forEach(p => p[0] === '{' ? h.append(Object.assign(document.createElement('b'), { textContent: p.slice(1, -1) })) : h.append(p));
   // long lines may wrap, but only at the stone's own word dividers
   const nodes = [], tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); while (tw.nextNode()) nodes.push(tw.currentNode);
