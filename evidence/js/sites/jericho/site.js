@@ -2,7 +2,7 @@
 import finds from './finds.js';
 export default {
   id: 'jericho', name: 'Jericho', kind: 'The walled city, then and today',
-  lon: 35.444, lat: 31.871, tag: [46, 44],            // tag = where the globe label sits, in pixels from its dot
+  lon: 35.444, lat: 31.871, tag: [46, 8],            // tag = where the globe label sits, in pixels from its dot
   eras: [
     { id: 'then', name: 'Then', when: 'about 1650–1550 BCE', terrain: 'terrain.json', movingShadows: true,
       model: async ground => (await import('./city.js')).buildJericho({ ground }),

@@ -59,7 +59,7 @@ export function land(ground) {
   return { height, yOf, way, terrace, forecourt, halos };
 }
 /** ground mesh: the terrain picture itself, tinted where people walk */
-export async function groundMesh(L, meta, tint) {
+export async function groundMesh(L, meta, tint, { bare = false } = {}) {
   const S = 420, rad = [0]; let r = 1; while (r < R + 3) { rad.push(r); r += r < 135 ? 1.15 : Math.min(7, (r - 135) * 0.05 + 1.15); }
   const n = rad.length * S, p = new Float32Array(n * 3), uv = new Float32Array(n * 2), c = new Float32Array(n * 3), ix = [], lv = meta.levels.at(-1), q = lv.rect, D = Math.PI / 180, mx = lon => (lon + 180) / 360, my = lat => (1 - Math.asinh(Math.tan(lat * D)) / Math.PI) / 2;
   for (let j = 0; j < rad.length; j++) { await breathe(); for (let i = 0; i < S; i++) {
@@ -73,7 +73,7 @@ export async function groundMesh(L, meta, tint) {
   m.onBeforeCompile = s => { Object.assign(s.uniforms, PH);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG,vU;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position; vU=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG,vU; ${NOISE} ${SURFACE(['soil','rock','grass'])}`).replace('#include <normal_fragment_maps>', TILT('mat3(viewMatrix)')).replace('#include <color_fragment>', `
-      { float st=smoothstep(.80,.62,normalize(vU).y); vec2 w=vec2(vG.x-vG.z,vG.y*1.6); float ro=n2(w*.35)*.45+n2(w*1.3)*.35+n2(w*5.+vG.x)*.2; vec3 rock=mix(vec3(.30,.245,.165),vec3(.47,.41,.31),ro); rock=mix(rock,vec3(.17,.19,.09),smoothstep(.55,.7,n2(vG.xz*.5+vG.y*.3))*.7); diffuseColor.rgb=mix(diffuseColor.rgb,rock,st*.9);
+      { float st=smoothstep(.80,.62,normalize(vU).y); vec2 w=vec2(vG.x-vG.z,vG.y*1.6); float ro=n2(w*.35)*.45+n2(w*1.3)*.35+n2(w*5.+vG.x)*.2; vec3 rock=mix(vec3(.30,.245,.165),vec3(.47,.41,.31),ro); ${bare ? 'rock=mix(vec3(.40,.315,.205),vec3(.66,.555,.40),ro); rock*=.86+.22*n2(vec2(vG.x*.15+vG.z*.15,vG.y*2.2));' : 'rock=mix(rock,vec3(.17,.19,.09),smoothstep(.55,.7,n2(vG.xz*.5+vG.y*.3))*.7);'} diffuseColor.rgb=mix(diffuseColor.rgb,rock,st*.9);
         float d=max(length(fwidth(vG.xz)),.004); float fine=(n2(vG.xz*1.3)-.5)*.35*(1.-smoothstep(.3,1.,d))+(n2(vG.xz*6.)-.5)*.35*(1.-smoothstep(.05,.2,d))+(n2(vG.xz*37.)-.5)*.35*(1.-smoothstep(.008,.035,d)); diffuseColor.rgb*=1.+fine*.5; float walk=smoothstep(1.12,1.4,vColor.r); diffuseColor.rgb*=mix(mix(flat2(uS_grass,vG.xz,3.1,1.0),flat2(uS_soil,vG.xz,3.4,.95),walk),1.,st); if(st>.01) diffuseColor.rgb*=mix(1.,wrap3(uS_rock,vG,normalize(vU),9.,1.1),st); }
       #include <color_fragment>`)
       // far off and at its rim the ground turns into the plain terrain picture around it, haze included
@@ -166,7 +166,7 @@ export function stoa(k, q, y, to, c, { h = 5, step = 3, tile = lin('#a9714e'), t
 export function wallAlong(k, L, H, pts, h, t, c, kind, skip = () => false, drop = 3) { for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [d, e] = pts[i], l = Math.hypot(d - a, e - b), n = Math.max(1, Math.round(l / 4)), ry = Math.atan2(-(e - b), d - a); for (let j = 0; j < n; j++) { const x = a + (d - a) * (j + 0.5) / n, z = b + (e - b) * (j + 0.5) / n; if (skip(x, z, i, j)) continue; const g = Math.max(H(x + Math.sin(ry), z + Math.cos(ry)), H(x - Math.sin(ry), z - Math.cos(ry))), hh = typeof h === 'function' ? h(x, z) : h; k.box(x, g - drop, z, l / n + 0.06, hh + drop, t, ry, c, kind); } } }
 /** the seats of the theatre as one stepped surface */
 export async function seats(color, worn = 0, th = THEATRE) {
-  const { x, y, z, up, r0, rows, tread, rise, gap = 27, half = 100, drop = 14 } = th, A = half * Math.PI / 180, N = 120, p = [], ix = [], prof = [[r0 + 0.2, 0]]; let r = r0 + 1.1, h = 0.35; prof.push([r, 0]); for (let i = 0; i < rows; i++) { if (i === gap) { prof.push([r, h], [r + 1.6, h]); r += 1.6; h += 0.5; } prof.push([r, h]); r += tread; prof.push([r, h]); h += rise; } prof.push([r, h + 1], [r + 0.9, h + 1], [r + 0.9, h - drop]);
+  const { x, y, z, up, r0, rows, tread, rise, gap = 27, half = 100, drop = 14, step = 0.5 } = th, A = half * Math.PI / 180, N = 120, p = [], ix = [], prof = [[r0 + 0.2, 0]]; let r = r0 + 1.1, h = 0.35; prof.push([r, 0]); for (let i = 0; i < rows; i++) { if (i === gap) { prof.push([r, h], [r + 1.6, h]); r += 1.6; h += step; } prof.push([r, h]); r += tread; prof.push([r, h]); h += rise; } prof.push([r, h + 1], [r + 0.9, h + 1], [r + 0.9, h - drop]);
   for (let j = 0; j <= N; j++) { if (j % 12 === 0) await breathe(); const a = up - A + 2 * A * j / N, c = Math.cos(a), s = Math.sin(a); prof.forEach(([q, g], i) => { const lift = worn * (noise(i * 0.8, j * 0.35) - 0.5) * 0.35; p.push(x + c * q, y + g + lift, z + s * q); }); }
   const n = prof.length; for (let j = 0; j < N; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + n; ix.push(a, a + 1, b, a + 1, b + 1, b); }
   const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g0.setIndex(ix); const g = g0.toNonIndexed(); g.computeVertexNormals();

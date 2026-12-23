@@ -73,7 +73,7 @@ export class ArtifactViewer {
   load(id, { stele, object }) {
     if (!this.cache.has(id)) {
       const group = new THREE.Group(); let item;
-      if (stele) item = { group, stele, ...this.steleParts(stele, group), ...(stele.meta.view ? { size: stele.meta.view.size, pan: [...stele.meta.view.pan] } : stele.meta.stone === 'limestone' ? { size: [0.72, 0.332, 0], pan: [-0.36, 0.36, 0.2] } : { size: [0.243, 0.328, 0], pan: [-0.26, 0.16, 0.19] }), view: [0, 0], k: 1 };
+      if (stele) item = { group, stele, ...this.steleParts(stele, group), ...(stele.meta.view ? { size: stele.meta.view.size, pan: [...stele.meta.view.pan] } : stele.meta.stone === 'limestone' ? { size: [0.72, 0.332, 0], pan: [-0.36, 0.36, 0.2] } : { size: [0.243, 0.328, 0], pan: [-0.26, 0.16, 0.19] }), view: stele.meta.view?.from ?? [0, 0], k: 1 };
       else { const o = object.clone(), [w, h, d] = object.userData.size, k = 0.31 / Math.max(w, h), z = object.userData; group.add(o); group.scale.setScalar(k); item = { group, size: [w * k, h * k, d * k], view: z.view ?? [0, 0], k, pan: [-0.2, 0.2, 0.2] }; }
       this.cache.set(id, item);
     }
@@ -114,7 +114,7 @@ export class ArtifactViewer {
   showLine(n, zoom) {
     const { U, lineOf, at } = this.item; if (!U) return; this.line = n; this.goal.on = n ? 1 : 0;
     if (n) { lineOf(n).forEach((s, i) => U.uLine.value[i].set(...s)); U.uHalf.value = this.item.stele.meta.half ?? (n === 'house' ? 0.021 : 0.0185); }
-    if (n && zoom) { const [a, b, c, d] = lineOf(n)[0], p = at((a + c) / 2, (b + d) / 2); Object.assign(this.goal, { yaw: 0, pitch: 0, x: p.x, y: p.y, z: this.item.stele.meta.view?.line ?? (n === 'house' ? 0.30 : 0.55) }); }
+    if (n && zoom) { const [a, b, c, d] = lineOf(n)[0], p = at((a + c) / 2, (b + d) / 2); Object.assign(this.goal, { yaw: 0, pitch: 0, x: p.x, y: p.y, z: this.item.stele.meta.view?.line ?? (n === 'house' ? 0.30 : 0.55) }); const T = this.item.stele.meta.view?.turn?.[n]; if (T) Object.assign(this.goal, { yaw: T[0], x: T[1], y: T[2], z: T[3] }); }   // words on another side: turn to it
     this.wake();
   }
   /** show the underside, laid on its long side */

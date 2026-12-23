@@ -2,7 +2,7 @@
 import finds from './finds.js';
 export default {
   id: 'lachish', name: 'Lachish', kind: 'The Assyrian siege, 701 BCE, and today',
-  lon: 34.8487, lat: 31.565, tag: [-46, 50],
+  lon: 34.8487, lat: 31.565, tag: [-46, 80],
   eras: [
     { id: 'then', name: 'Then', when: '701 BCE', terrain: 'lachish/terrain-then.json', movingShadows: true,
       model: async ground => (await import('./then.js')).build({ ground }),

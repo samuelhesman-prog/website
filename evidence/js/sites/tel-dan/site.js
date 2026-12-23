@@ -2,7 +2,7 @@
 import stele from './stele-data.js';
 export default {
   id: 'tel-dan', name: 'Tel Dan', kind: 'The “House of David” inscription',
-  lon: 35.6525, lat: 33.2469, tag: [46, -44],
+  lon: 35.6525, lat: 33.2469, tag: [46, -34],
   eras: [
     { id: 'today', name: 'Today', when: 'as excavated', terrain: 'tel-dan/terrain.json', standName: 'In the plaza', finds: { stele },
       model: async ground => (await import('./gate.js')).buildSite({ ground }),

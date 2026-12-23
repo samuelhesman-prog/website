@@ -2,7 +2,7 @@
 import finds from './finds.js';
 const at = (text, x, z, h, min, max) => ({ text, lon: 34.85081 + x / (111195 * Math.cos(31.70377 * Math.PI / 180)), lat: 31.70377 - z / 111195, h: 176.3 + h, min, max });
 export default {
-  id: 'gath', name: 'Gath', kind: 'Two names like Goliath, in his home city', lon: 34.85081, lat: 31.70377, tag: [-46, 4],
+  id: 'gath', name: 'Gath', kind: 'Two names like Goliath, in his home city', lon: 34.85081, lat: 31.70377, tag: [-46, 46],
   eras: [
     { id: 'today', name: 'Today', when: 'the dig at Tell es-Safi', terrain: 'gath/terrain.json', finds, model: async ground => (await import('./today.js')).build({ ground }),
       overviews: [{ name: 'The whole mound', lon: 34.8492, lat: 31.7030, h: 190, dist: 1250, heading: 205, pitch: 24 }],

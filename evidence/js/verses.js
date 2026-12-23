@@ -18,6 +18,16 @@ export const verses = {
   'Acts 18:12–17': 'But when Gallio was proconsul of Achaia, the Jews made a united attack on Paul and brought him before the tribunal, saying, “This man is persuading people to worship God contrary to the law.” But when Paul was about to open his mouth, Gallio said to the Jews, “If it were a matter of wrongdoing or vicious crime, O Jews, I would have reason to accept your complaint. But since it is a matter of questions about words and names and your own law, see to it yourselves. I refuse to be a judge of these things.” And he drove them from the tribunal. And they all seized Sosthenes, the ruler of the synagogue, and beat him in front of the tribunal. But Gallio paid no attention to any of this.',
   // Gath
   '1 Samuel 17:4': 'And there came out from the camp of the Philistines a champion named Goliath of Gath, whose height was six cubits and a span.',
+  // Caesarea
+  'Luke 3:1': 'In the fifteenth year of the reign of Tiberius Caesar, Pontius Pilate being governor of Judea, and Herod being tetrarch of Galilee, and his brother Philip tetrarch of the region of Ituraea and Trachonitis, and Lysanias tetrarch of Abilene,',
+  // Qumran
+  'Isaiah 40:8': 'The grass withers, the flower fades, but the word of our God will stand forever.',
+  'Isaiah 53:5': 'But he was pierced for our transgressions; he was crushed for our iniquities; upon him was the chastisement that brought us peace, and with his wounds we are healed.',
+  'Psalm 145:13': 'Your kingdom is an everlasting kingdom, and your dominion endures throughout all generations. [The LORD is faithful in all his words and kind in all his works.]',
+  'Habakkuk 2:4': 'Behold, his soul is puffed up; it is not upright within him, but the righteous shall live by his faith.',
+  'Deuteronomy 18:18': 'I will raise up for them a prophet like you from among their brothers. And I will put my words in his mouth, and he shall speak to them all that I command him.',
+  // The Caiaphas tomb
+  'John 18:24': 'Annas then sent him bound to Caiaphas the high priest.',
   // Tel Dan
   '2 Kings 8:28': 'He went with Joram the son of Ahab to make war against Hazael king of Syria at Ramoth-gilead, and the Syrians wounded Joram.',
 };
