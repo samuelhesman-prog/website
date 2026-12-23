@@ -44,7 +44,7 @@ function prepare(def, eraId) {
     s.finds = [];
     for (const h of model.hotspots ?? (model.hotspot ? [{ id: 'stele', ...model.hotspot }] : [])) {
       const data = era.finds?.[h.id]; if (!data) continue; const f = { id: h.id, data }; s.finds.push(f);
-      if (data.bin) { f.stele = await loadStele(data, 16); if (model.stone) { f.obj = stoneInPlace(f.stele, model.stone(f.stele.map)); f.top = h.height / 2 + 0.04; } else { f.obj = steleInPlace(f.stele); f.obj.scale.setScalar(Math.min(h.width / 0.243, h.height / 0.328)); f.obj.userData.size = [0.243, 0.328, 0]; f.top = 0.235; } }
+      if (data.bin) { f.stele = await loadStele(data, 16); if (model.stone) { f.obj = stoneInPlace(f.stele, model.stone(f.stele.map, h.id)); f.top = h.height / 2 + 0.04; } else { f.obj = steleInPlace(f.stele); f.obj.scale.setScalar(Math.min(h.width / 0.243, h.height / 0.328)); f.obj.userData.size = [0.243, 0.328, 0]; f.top = 0.235; } }
       else { f.object = (await import('./objects.js')).OBJECTS[data.object](); f.obj = objectInPlace(f.object); f.top = f.object.userData.size[1] / 2 + 0.05; }
       f.obj.position.copy(h.position); f.obj.quaternion.copy(h.quaternion); if (f.object?.userData.lies && new THREE.Vector3(0, 0, 1).applyQuaternion(h.quaternion).y < 0.3) f.obj.rotateX(-0.95); s.group.add(f.obj);
       f.s = model.walk?.near(h.position.x, h.position.z); f.from = s.stands.filter(p => Math.hypot(p.x - h.position.x, p.z - h.position.z) < 9);   // the places from which it is close enough to examine
@@ -61,7 +61,7 @@ function show(s) { // put one world on screen: the bare globe or a site
 const within = f => site.model.walk ? Math.abs(along - f.s) < 3.4 : f.from.includes(standing ?? site.stands[0]);
 
 // ---------------------------------------------------------------- drawing
-function paint(p) { renderer.render(scene, camera); if (site && !p.inside && site.model.group.visible && light) shadeOver.draw(site.model.group, camera, p.dist, site.earth); }
+function paint(p) { renderer.render(scene, camera); if (site && !p.inside && site.model.group.visible && light && !site.model.rooms?.some(r => Math.hypot(camera.position.x - r.x, camera.position.z - r.z) < 9)) shadeOver.draw(site.model.group, camera, p.dist, site.earth); }
 let shade = 0, shadowKey = '', arrived = 0, tock = 0; const v3 = new THREE.Vector3(), fwd = new THREE.Vector3();
 function draw(p, life = 0) {
   now = p; const e = site?.earth ?? globe, near = p.dist < 14000;
@@ -117,10 +117,14 @@ const markers = sites.map(def => {
   return m;
 });
 function drawMarkers() {
+  const sides = [[], []];
   for (const m of markers) {
     const p = globe.toWorld(m.def.lon, m.def.lat, 0), n = p.clone().sub(globe.center).normalize(), f = n.dot(v3.copy(camera.position).sub(p).normalize()), q = project(p), o = q ? smooth(0.06, 0.24, f) : 0;
     m.vis = o > 0.4; m.g.style.opacity = o; m.b.style.opacity = o; m.b.style.pointerEvents = m.vis ? '' : 'none'; m.b.tabIndex = -1; if (!q) continue; m.x = q.x; m.y = q.y;
-    const [dx, dy] = m.def.tag, wide = m.b.offsetWidth, bx = dx < 0 ? Math.max(q.x + dx, wide + 6) : Math.min(q.x + dx, W - wide - 6), by = q.y + dy; m.b.style.transform = `translate(${bx.toFixed(1)}px,${by.toFixed(1)}px) translate(${dx < 0 ? -100 : 0}%,-50%)`;
+    const [dx, dy] = m.def.tag, wide = m.b.offsetWidth, bx = dx < 0 ? Math.max(q.x + dx, wide + 6) : Math.min(q.x + dx, W - wide - 6), by = q.y + dy; m.bx = bx; m.by = by; m.high ??= m.b.offsetHeight; if (o > 0) sides[+(dx > 0)].push(m); }
+  // names on one side never cover each other: push them apart, keeping their order
+  for (const c of sides) { c.sort((a, b) => a.by - b.by); for (let i = 0; i < 12; i++) for (let j = 1; j < c.length; j++) { const gap = (c[j].high + c[j - 1].high) / 2 + 3 - (c[j].by - c[j - 1].by); if (gap > 0) { c[j].by += gap / 2; c[j - 1].by -= gap / 2; } } }
+  for (const m of [...sides[0], ...sides[1]]) { const q = m, { bx, by } = m; m.b.style.transform = `translate(${bx.toFixed(1)}px,${by.toFixed(1)}px) translate(${m.def.tag[0] < 0 ? -100 : 0}%,-50%)`;
     m.line.setAttribute('x1', q.x); m.line.setAttribute('y1', q.y); m.line.setAttribute('x2', bx); m.line.setAttribute('y2', by); for (const c of [m.dot, m.ring]) { c.setAttribute('cx', q.x); c.setAttribute('cy', q.y); }
   }
 }
@@ -202,9 +206,9 @@ function flightPose(x) {
 const seek = x => { t = clamp(x, 0, site.T); dirty = true; };
 function setPlaying(p) { playing = p; text('play', p ? 'Pause' : 'Play'); if (site) markView(-1); }
 function arrive() { standing = site.stands[0]; along = standing.s ?? 0; Object.assign(look, { yaw: standing.yaw, pitch: standing.pitch, fov: standing.fov ?? 60 }); playing = false; arrived = life; setMode('stand'); markView(0); dirty = true; }
-function travel(to, after) { const from = { ...now, pos: now.pos.clone(), quat: now.quat.clone() }, t0 = performance.now(), dur = calm ? 1 : 2600; glide = time => { const u = clamp((time - t0) / dur), e = u * u * u * (u * (u * 6 - 15) + 10); draw(blend(from, to, e), life); if (u === 1) { glide = null; after(); } }; }
-function toStand(p) { if (glide || switching) return; if (site.model.walk) return walkTo(p); standing = p; Object.assign(look, { yaw: p.yaw, pitch: p.pitch, fov: p.fov ?? 60 }); setMode('moving'); travel(herePose(), () => { setMode('stand'); markView(site.stands.indexOf(p)); }); markView(site.stands.indexOf(p)); }
-function toAbove(i = 0) { if (glide || switching) return; high = i; Object.assign(orbit, { heading: 0, pitch: 0, zoom: 1 }); setMode('moving'); if (now.inside) { const top = surfacePose(standing), here = herePose(), up = abovePose(); run(3400, u => cut(u, () => here, v => blend(top, up, v * v * (3 - 2 * v))), () => { setMode('above'); markView(site.stands.length + high); }); } else travel(abovePose(), () => { setMode('above'); markView(site.stands.length + high); }); markView(site.stands.length + high); }
+function travel(to, after, here = {}, there = {}) { const rooms = here.room !== there.room, from = { ...now, pos: now.pos.clone(), quat: now.quat.clone() }, t0 = performance.now(), dur = calm ? 1 : rooms ? 1700 : 2600; glide = time => { const u = clamp((time - t0) / dur), e = u * u * u * (u * (u * 6 - 15) + 10); draw(rooms ? { ...(u < 0.5 ? from : to), dark: smooth(0, 0.42, u) * (1 - smooth(0.58, 1, u)) } : blend(from, to, e), life); if (u === 1) { glide = null; after(); } }; }
+function toStand(p) { if (glide || switching) return; if (site.model.walk) return walkTo(p); const was = mode === 'above' ? {} : standing; standing = p; Object.assign(look, { yaw: p.yaw, pitch: p.pitch, fov: p.fov ?? 60 }); setMode('moving'); travel(herePose(), () => { setMode('stand'); markView(site.stands.indexOf(p)); }, was, p); markView(site.stands.indexOf(p)); }
+function toAbove(i = 0) { if (glide || switching) return; const wasUp = mode === 'above'; high = i; Object.assign(orbit, { heading: 0, pitch: 0, zoom: 1 }); setMode('moving'); if (now.inside) { const top = surfacePose(standing), here = herePose(), up = abovePose(); run(3400, u => cut(u, () => here, v => blend(top, up, v * v * (3 - 2 * v))), () => { setMode('above'); markView(site.stands.length + high); }); } else travel(abovePose(), () => { setMode('above'); markView(site.stands.length + high); }, wasUp ? {} : standing); markView(site.stands.length + high); }
 function home() {
   if (glide || switching || !site) return; closePanels(); setMode('leaving'); const under = now.inside, from = under ? surfacePose(standing) : { ...now, pos: now.pos.clone(), quat: now.quat.clone() }, d = site.def, t0 = performance.now(), dur = calm ? 1 : 4200, d0 = Math.max(from.dist, 150), lon0 = from.dist > 3e4 ? from.lon : d.lon;
   glide = time => {
