@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { plant } from '../../trees.js';
 import { breathe, asset } from '../../earth.js';
 import * as D from './kit.js';
-import { loadPeople, Crowd, SKIN, HAIR } from '../../people.js';
+import { loadPeople, Crowd, SKIN, HAIR, WALKERS } from '../../people.js';
 const { K, lin, local, rect, RECT, px, T } = D;
 export async function build({ ground }) {
   const L = D.land(ground), H = L.height, k = new D.Kit(52), { r, rr } = k, group = new THREE.Group(), meta = await (await fetch(asset('delphi/terrain-then.json'))).json();
@@ -78,6 +78,7 @@ export async function build({ ground }) {
   for (let i = 0; i < 60; i++) { const [x, z] = local(D.TEMPLE, rr(33, 43), rr(-13, 14)); if (Math.hypot(x - 32.6, z + 22.7) < 5) continue; man(x, z, r() * 6.3); if (r() < 0.5) man(x + 0.8, z + 0.4, r() * 6.3); }
   for (let i = 0; i < 60; i++) { const a = D.THEATRE.up + rr(-1.5, 1.5), n = r() * 26 | 0, q = D.THEATRE.r0 + 1.1 + n * D.THEATRE.tread + 0.35; man(D.THEATRE.x + Math.cos(a) * (q - 0.42), D.THEATRE.z + Math.sin(a) * (q - 0.42), Math.atan2(-Math.cos(a), -Math.sin(a)), D.THEATRE.y + 0.35 + n * D.THEATRE.rise - 0.42, 'seated'); }
   for (let i = 0; i < 7; i++) man(D.THEATRE.x + rr(-5, 5), D.THEATRE.z + rr(-5, 5), r() * 6.3, D.THEATRE.y + 0.02);
+  { const c = () => pick(r() < 0.55 ? undyed : dyed); crowd.stroll(D.WAY.slice(0, 18), { n: 34, half: 0.85, speed: 0.95, height: H, clear: 0.5, eyes: [e, s0], make: () => { const kind = pick(WALKERS); return { kind, s: rr(0.95, 1.05), skin: pick(SKIN), hair: kind === 'elder' ? '#8d877b' : pick(HAIR.slice(0, 4)), tunic: c(), mantle: c(), phase: r() * 6.28 }; } }); }   // pilgrims going up and coming down [C]
   group.add(await D.groundMesh(L, meta, (x, z) => { const d = D.toLine(D.WAY, x, z)[0], [u, v] = [x, z], a = 1 - D.smooth(2, 3.4, d), w = D.inWalls(x, z) ? 0.55 : 0, t = Math.max(a, w * (0.5 + D.noise(x * 0.3, z * 0.3))); return [D.mix(1, 1.75, t), D.mix(1, 1.5, t), D.mix(1, 1.55, t)]; })); group.add(...await k.meshes([e, s0])); const grove = await plant(trees, { eyes: [e, s0, [D.THEATRE.x, D.THEATRE.z]] }); group.add(grove); await breathe(); group.add(crowd.build());
   const yaw = (x, z, X, Z) => (Math.atan2(X - x, -(Z - z)) * 180 / Math.PI + 360) % 360, s = s0, a = D.THEATRE.up + 0.28, q = D.THEATRE.r0 + 1.1 + 24 * D.THEATRE.tread + 0.4, th = [D.THEATRE.x + Math.cos(a) * q, D.THEATRE.z + Math.sin(a) * q];
   const stands = [{ id: 'temple', name: 'The temple of Apollo', x: e[0], z: e[1], y: Math.max(T, H(...e)) + 1.7, yaw: yaw(...e, ...local(D.TEMPLE, 30, 3)), pitch: 14, fov: 70 }, { id: 'way', name: 'The Sacred Way', x: s[0], z: s[1], y: H(...s) + 1.7, yaw: yaw(...s, 7, 60), pitch: 5, fov: 66 }, { id: 'theatre', name: 'The theatre', x: th[0], z: th[1], y: D.THEATRE.y + 0.35 + 24 * D.THEATRE.rise + 1.7, yaw: yaw(...th, 5, 20), pitch: -14, fov: 66 }];

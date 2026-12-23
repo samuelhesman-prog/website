@@ -5,7 +5,7 @@ const sources = '<p><b>Sources.</b> Building outlines: © OpenStreetMap contribu
 export default {
   id: 'delphi', name: 'Delphi', kind: 'The letter that helps date Paul, 52 CE', lon: 22.50118, lat: 38.48235, tag: [-46, -36],
   eras: [
-    { id: 'then', name: 'Then', when: 'about 52 CE', terrain: 'delphi/terrain-then.json', model: async ground => (await import('./then.js')).build({ ground }), overviews: [{ name: 'The whole sanctuary', lon: 22.5013, lat: 38.4822, h: 590, dist: 420, heading: 335, pitch: 40 }],
+    { id: 'then', name: 'Then', when: 'about 52 CE', terrain: 'delphi/terrain-then.json', movingShadows: true, model: async ground => (await import('./then.js')).build({ ground }), overviews: [{ name: 'The whole sanctuary', lon: 22.5013, lat: 38.4822, h: 590, dist: 420, heading: 335, pitch: 40 }],
       caption: { from: 34, to: 1e9, title: 'Delphi', sub: 'About 52 CE · The sanctuary of Apollo when Claudius’s letter was put up · Reconstruction' },
       about: `<p><b>The moment.</b> Delphi in the year of Claudius’s letter. Its oracle had been famous for centuries, but the emperor had heard that the town was short of citizens.</p>
         <p><b>Evidence.</b> The temple, altar, treasuries, stoas, theatre, stadium and Sacred Way stand where their remains were excavated. The temple measured about 60 by 24 m, with 6 by 15 Doric columns. The dark altar was a gift from Chios. The serpent column marked the Greek victory over Persia; its golden tripod had been taken four centuries earlier. The stadium has earth banks, because its stone seats came in the 2nd century CE.</p>

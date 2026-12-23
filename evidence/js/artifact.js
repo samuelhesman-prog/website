@@ -19,6 +19,7 @@ const rock = `
   float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
   float n31(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
   vec3 basalt(vec3 p){ float a=n31(p*60.)*.5+n31(p*190.)*.3+n31(p*700.)*.2; float pit=smoothstep(.70,.80,n31(p*420.)); return mix(vec3(.050,.038,.029),vec3(.200,.150,.105),a*a*1.35)*(1.-pit*.55); }
+  vec3 sherd(vec3 p){ float a=n31(p*260.)*.5+n31(p*900.)*.3+n31(p*2600.)*.2; return mix(vec3(.20,.125,.075),vec3(.40,.25,.155),a); }
   vec3 clay(vec3 p){ float a=n31(p*55.)*.5+n31(p*210.)*.3+n31(p*900.)*.2; return mix(vec3(.36,.235,.12),vec3(.62,.45,.26),a); }
   vec3 gypsum(vec3 p){ float a=n31(p*9.)*.5+n31(p*40.)*.3+n31(p*170.)*.2; return mix(vec3(.22,.155,.09),vec3(.46,.36,.24),a); }
   vec3 limestone(vec3 p){ float a=n31(p*40.)*.5+n31(p*150.)*.3+n31(p*620.)*.2; return mix(vec3(.30,.21,.13),vec3(.62,.50,.36),a); }`;

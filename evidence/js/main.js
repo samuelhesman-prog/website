@@ -5,6 +5,8 @@ import { steleInPlace, stoneInPlace, objectInPlace, loadStele, ArtifactViewer } 
 import { verses, esvLink, esvNotice } from './verses.js';
 import { skyLight, ContactShade } from './light.js';
 import sites from './sites/index.js';
+import { around, isLand } from './places.js';
+import { withPeople } from './population.js';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), stage = $('stage'), canvas = $('view');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, D = Math.PI / 180;
@@ -20,6 +22,7 @@ const sun = new THREE.DirectionalLight(0xffecd0, 3.75); sun.castShadow = true; s
 scene.add(sun, sun.target); scene.environment = skyLight(renderer, sunDir); scene.environmentIntensity = 0.74; const shadeOver = new ContactShade(renderer), light = !params.has('plain');
 
 const setMode = m => { mode = m; stage.dataset.mode = m; canvas.classList.remove('drag'); };
+const STAY = [0, 0], SHIFT = [[0, 0], [0, -24], [0, 24], [-60, 0], [60, 0], [-60, -24], [60, -24], [-60, 24], [60, 24], [0, -46], [0, 46]];
 let mode = 'loading', W = 1, H = 1, dirty = true, globe, site = null, now = pose();
 const hub = { lon: 5, lat: 24, dist: 1.75e7, vLon: 0, vLat: 0, idle: 9, hover: false, shift: 1 };
 const HUB_MIN = 7.5e6, HUB_MAX = 3e7, SPIN = 5;                    // degrees per second
@@ -37,7 +40,7 @@ function prepare(def, eraId) {
     const s = { def, era, id, earth, model, fly: makeFlight(def.keys), t: 0, group: new THREE.Group() }; s.group.add(earth.group, model.group);
     s.T1 = def.keys.at(-1).t; s.T = s.T1 + def.landing; if (model.clearRadius) earth.setClear(model.clearRadius);
     s.stands = (model.stands ?? [{ id: 'here', name: era.standName ?? 'Stand here', ...(model.stand ?? { x: 0, z: 30, yaw: 0, pitch: 0 }) }]).map(p => ({ ...p, y: p.y ?? earth.groundAt(p.x, p.z) * (model.clearRadius ? 0 : 1) + (p.eye ?? 1.65) }));
-    s.captions = [...def.captions, era.caption]; s.labels = def.labels.filter(l => !l.era || l.era === era.id).map(l => ({ ...l, p: earth.toWorld(l.lon, l.lat, l.h) }));
+    s.captions = [...def.captions, era.caption]; s.labels = [...def.labels.filter(l => (!l.era || l.era === era.id) && !isLand(def, l.text)), ...around(def)].map(l => ({ ...l, max: l.site ? Math.max(l.max, 1.2e7) : l.max, rank: l.site ? 0 : l.rank ?? 1.2, wide: l.text.length * (l.kind === 'land' ? 11.5 : 8) + 14, p: earth.toWorld(l.lon, l.lat, l.h) })).sort((a, b) => a.rank - b.rank);
     s.finds = [];
     for (const h of model.hotspots ?? (model.hotspot ? [{ id: 'stele', ...model.hotspot }] : [])) {
       const data = era.finds?.[h.id]; if (!data) continue; const f = { id: h.id, data }; s.finds.push(f);
@@ -52,7 +55,7 @@ function prepare(def, eraId) {
 }
 function show(s) { // put one world on screen: the bare globe or a site
   if (site) scene.remove(site.group); scene.remove(globe.group); site = s; scene.add(s ? s.group : globe.group); $('labels').replaceChildren(); $('hots').replaceChildren();
-  if (s) for (const l of s.labels) { l.el = document.createElement('div'); l.el.className = 'label' + (l.site ? ' site' : ''); l.el.textContent = l.text; $('labels').append(l.el); }
+  if (s) for (const l of s.labels) { l.el = document.createElement('div'); l.el.className = 'label' + (l.site ? ' site' : l.kind ? ' ' + l.kind : ''); l.el.textContent = l.text; $('labels').append(l.el); }
   if (s) for (const f of s.finds) { f.el = document.createElement('button'); f.el.className = 'hot'; f.el.hidden = true; f.el.textContent = 'Examine ' + f.data.short; f.el.onclick = () => openArtifact(f); $('hots').append(f.el); }
 }
 const within = f => site.model.walk ? Math.abs(along - f.s) < 3.4 : f.from.includes(standing ?? site.stands[0]);
@@ -81,9 +84,16 @@ function draw(p, life = 0) {
   camera.getWorldDirection(fwd); camera.updateMatrixWorld();
   if (site) shadeOver.spare(mode === 'stand' || mode === 'moving' ? site.finds.filter(within).map(f => { const c = f.obj.getWorldPosition(new THREE.Vector3()), q = project(c); return q && { x: q.x / W, y: 1 - q.y / H, r: Math.min(0.5, (f.top + 0.16) * 1.7 / (2 * camera.position.distanceTo(c) * Math.tan(camera.fov * D / 2))) }; }).filter(Boolean).slice(0, 3) : []);
   paint(p);
-  if (site) for (const l of site.labels) {
-    const d = Math.log(p.dist), o = mode === 'stand' ? 0 : smooth(Math.log(l.min), Math.log(l.min) + 0.18, d) * (1 - smooth(Math.log(l.max) - 0.18, Math.log(l.max), d)), q = project(l.p), on = o > 0.01 && q && q.x > W * 0.02 && q.x < W * 0.94 && q.y > 24 && q.y < H * 0.94;
-    l.el.style.opacity = on ? o : 0; if (on) l.el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`;
+  if (site) { // names: greater places first; a name that would lie on another waits, and one already showing keeps its place
+    const d = Math.log(p.dist), took = [], up = camera.position.distanceTo(site.earth.center), sees = Math.sqrt(Math.max(0, up * up - 6371000 ** 2)) + 6e4, still = mode === 'stand' || mode === 'hub';
+    for (const l of site.labels) {
+      const land = l.kind === 'land', o = still ? 0 : smooth(Math.log(l.min), Math.log(l.min) + 0.18, d) * (1 - smooth(Math.log(l.max) - 0.18, Math.log(l.max), d)); let q = o > 0.01 && (!l.far || camera.position.distanceTo(l.p) < sees) ? project(l.p) : null;
+      if (q && !(q.x > W * 0.02 && q.x < W * 0.94 && q.y > 24 && q.y < H * 0.94)) q = null;
+      if (q) { const m = l.on ? 0 : 8, room = ([u, v]) => { const x = q.x + u - (land ? l.wide / 2 : 6), y = q.y + v; return took.some(t => x - m < t[2] && x + l.wide + m > t[0] && y - 11 - m < t[3] && y + 13 + m > t[1]) ? null : l.far && (x < 4 || x + l.wide > W - 4) ? null : [x, y - 11, x + l.wide, y + 13]; };   // the name of a land may shift a little to find room
+        let at = l.site || l.off && room(l.off) ? l.off ?? STAY : (land ? p.dist > 1.6e6 ? SHIFT.slice(0, 3) : SHIFT : [STAY]).find(room); if (!at) q = null; else { took.push(room(at) ?? [q.x - 6, q.y - 11, q.x + l.wide, q.y + 13]); l.off = at; } }
+      l.on = !!q; const goal = q ? o : 0, was = l.a ?? 0; let a = l.a = was + (goal - was) * 0.14; if (Math.abs(goal - a) > 0.01) dirty = true; else a = l.a = goal; const v = a < 0.01 ? '0' : a.toFixed(2); if (v !== l.v) l.el.style.opacity = l.v = v; const w = q ?? (v !== '0' ? project(l.p) : null); if (w && l.off) { w.x += l.off[0]; w.y += l.off[1]; } if (v === '0' && !q) l.off = null;
+      if (w) l.el.style.transform = `translate(${w.x.toFixed(1)}px,${w.y.toFixed(1)}px)${land ? ' translate(-50%,-50%)' : ''}`; else if (v !== '0') l.el.style.opacity = l.v = '0';
+    }
   }
   if (site) for (const f of site.finds) {
     const q = mode === 'stand' && within(f) ? project(new THREE.Vector3(0, f.top, 0).applyMatrix4(f.obj.matrixWorld)) : null; f.el.hidden = !(q && q.x > 0 && q.x < W && q.y > 30 && q.y < H - 70);
@@ -110,7 +120,7 @@ function drawMarkers() {
   for (const m of markers) {
     const p = globe.toWorld(m.def.lon, m.def.lat, 0), n = p.clone().sub(globe.center).normalize(), f = n.dot(v3.copy(camera.position).sub(p).normalize()), q = project(p), o = q ? smooth(0.06, 0.24, f) : 0;
     m.vis = o > 0.4; m.g.style.opacity = o; m.b.style.opacity = o; m.b.style.pointerEvents = m.vis ? '' : 'none'; m.b.tabIndex = -1; if (!q) continue; m.x = q.x; m.y = q.y;
-    const [dx, dy] = m.def.tag, bx = q.x + dx, by = q.y + dy; m.b.style.transform = `translate(${bx.toFixed(1)}px,${by.toFixed(1)}px) translate(${dx < 0 ? -100 : 0}%,-50%)`;
+    const [dx, dy] = m.def.tag, wide = m.b.offsetWidth, bx = dx < 0 ? Math.max(q.x + dx, wide + 6) : Math.min(q.x + dx, W - wide - 6), by = q.y + dy; m.b.style.transform = `translate(${bx.toFixed(1)}px,${by.toFixed(1)}px) translate(${dx < 0 ? -100 : 0}%,-50%)`;
     m.line.setAttribute('x1', q.x); m.line.setAttribute('y1', q.y); m.line.setAttribute('x2', bx); m.line.setAttribute('y2', by); for (const c of [m.dot, m.ring]) { c.setAttribute('cx', q.x); c.setAttribute('cy', q.y); }
   }
 }
@@ -127,10 +137,11 @@ function warm(s) {
     const meshes = [], maps = new Set(); s.group.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isLine && !o.isSprite) return; meshes.push(o); for (const m of [o.material].flat()) for (const v of [...Object.values(m), ...Object.values(m.uniforms ?? {}).map(u => u?.value)].flat()) if (v?.isTexture && !v.isRenderTargetTexture && v.image) maps.add(v); });
     await Promise.all([...maps].map(t => t.image.decode?.().catch(() => {})));
     const lit = f => { const was = sun.castShadow; sun.castShadow = true; try { return f(); } finally { sun.castShadow = was; } };
+    const fresh = meshes.filter(o => !o.userData.same);   // a walker's body is the same as that of someone standing, so it is ready already
     for (const t of maps) await job(() => renderer.initTexture(t));
-    for (const o of meshes) await job(() => lit(() => renderer.compile(o, camera, scene)));
+    for (const o of fresh) await job(() => lit(() => renderer.compile(o, camera, scene)));
     await lit(() => renderer.compileAsync(s.group, camera, scene));
-    for (const o of meshes) await job(() => lit(() => {   // draw it once into a corner; the real picture is drawn over it in the same frame
+    for (const o of fresh) await job(() => lit(() => {   // draw it once into a corner; the real picture is drawn over it in the same frame
       const up = [], cull = o.frustumCulled, on = s.group.parent; for (let q = o; q; q = q.parent) { up.push([q, q.visible]); q.visible = true; if (q === s.group) break; }
       for (const q of meshes) q.layers.set(q === o ? 0 : 7); o.frustumCulled = false; const others = [globe.group, site?.group].filter(g => g && g !== s.group).map(g => [g, g.visible]); for (const [g] of others) g.visible = false; if (!on) scene.add(s.group);
       try { renderer.shadowMap.needsUpdate = true; renderer.setViewport(0, 0, 4, 4); renderer.render(scene, camera); } finally { renderer.setViewport(0, 0, W, H); if (!on) scene.remove(s.group); for (const [g, v] of others) g.visible = v; for (const [q, v] of up) q.visible = v; for (const q of meshes) q.layers.set(0); o.frustumCulled = cull; shadowKey = ''; }
@@ -153,7 +164,7 @@ async function go(def) {
   };
 }
 function enter(s, at = 0, play = true) {
-  show(s); standing = s.stands[0]; along = standing.s ?? 0; walkUI(); t = at; setMode('flight'); $('seek').max = s.T; $('about-body').innerHTML = s.era.about; eraButtons(); $('home').hidden = false;
+  show(s); standing = s.stands[0]; along = standing.s ?? 0; walkUI(); t = at; setMode('flight'); $('seek').max = s.T; $('about-body').innerHTML = withPeople(s.def, s.era.about); eraButtons(); $('home').hidden = false;
   stands(s); setPlaying(play); dirty = true;
   if (!s.warm) { s.warm = true; draw(flightPose(s.T1)); draw(flightPose(s.T)); draw(flightPose(t)); }   // prepare the scene now, so the flight does not hitch when it appears
 }
@@ -175,7 +186,7 @@ async function switchEra(id) {
   if (!s) return; if (site?.def !== def || glide || !['stand', 'above'].includes(mode)) { b.textContent = was; return; }
   // hold the old picture over the new scene and let it fade: from above, the same ground then changes in place
   const f = $('fade'); draw(mode === 'above' ? abovePose() : herePose(), life); f.width = canvas.width; f.height = canvas.height; f.getContext('2d').drawImage(canvas, 0, 0); f.classList.remove('out'); f.hidden = false;
-  closePanels(); show(s); if (!s.era.overviews?.[high - 1]) high = 0; standing = s.stands[0]; along = standing.s ?? 0; walkUI(); t = s.T; $('about-body').innerHTML = s.era.about; eraButtons(); stands(s); caption(s.T); arrived = life;
+  closePanels(); show(s); if (!s.era.overviews?.[high - 1]) high = 0; standing = s.stands[0]; along = standing.s ?? 0; walkUI(); t = s.T; $('about-body').innerHTML = withPeople(s.def, s.era.about); eraButtons(); stands(s); caption(s.T); arrived = life;
   if (mode === 'stand') Object.assign(look, { yaw: standing.yaw, pitch: standing.pitch, fov: standing.fov ?? 60 });
   markView(mode === 'above' ? s.stands.length + high : 0); draw(mode === 'above' ? abovePose() : herePose(), life); s.warm = true;
   requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add('out'))); setTimeout(() => { if (f.classList.contains('out')) f.hidden = true; }, calm ? 60 : 1500);
@@ -264,7 +275,7 @@ if (matchMedia('(pointer: coarse)').matches) $('obj-hint').textContent = 'Drag t
   for (const x of d.essays) { const li = document.createElement('li'), a = Object.assign(document.createElement('a'), { textContent: x.text, href: x.url, target: '_blank', rel: 'noopener' }), n = Object.assign(document.createElement('span'), { textContent: x.note }); li.append(a, n); $('essays').append(li); }
   const said = verses[d.verse], p = document.createElement('p'), a = Object.assign(document.createElement('a'), { href: esvLink(d.verse), target: '_blank', rel: 'noopener', textContent: said ? `${d.verse} (ESV)` : `Read ${d.verse} in the ESV` }); p.append(a);
   if (said) $('verse').append(Object.assign(document.createElement('blockquote'), { textContent: said })); $('verse').append(p);
-  $('text-title').textContent = d.textTitle ?? 'The inscription'; $('text-note').textContent = d.note ?? textNote; $('obj-title').textContent = d.title; $('obj-date').textContent = `${d.date} (${d.verse})`; $('obj-meta').textContent = d.meta; $('obj-credit').textContent = $('facts-credit').textContent = d.credit; $('facts-title').textContent = 'About ' + d.short;
+  $('text-title').textContent = d.textTitle ?? 'The inscription'; $('text-note').textContent = d.note ?? textNote; $('obj-title').textContent = d.title; $('obj-date').textContent = `${d.date} (${d.verse.replace(/ /g, '\u00a0')})`; $('obj-meta').textContent = d.meta; $('obj-credit').textContent = $('facts-credit').textContent = d.credit; $('facts-title').textContent = 'About ' + d.short;
 }
 if (Object.values(verses).some(Boolean)) { $('esv-notice').textContent = esvNotice; $('esv-notice').hidden = false; }
 const turnOver = v => { $('obj-turn').setAttribute('aria-pressed', v); viewer.turnOver(v); };

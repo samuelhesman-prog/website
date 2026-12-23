@@ -6,4 +6,5 @@ import hezekiah from './hezekiah/site.js';
 import delphi from './delphi/site.js';
 import corinth from './corinth/site.js';
 import nineveh from './nineveh/site.js';
-export default [telDan, jericho, lachish, hezekiah, nineveh, delphi, corinth];
+import gath from './gath/site.js';
+export default [telDan, jericho, gath, lachish, hezekiah, nineveh, delphi, corinth];

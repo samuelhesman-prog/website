@@ -2,7 +2,7 @@
 import finds from './finds.js';
 export default {
   id: 'hezekiah', name: 'Hezekiah’s Tunnel', kind: 'Jerusalem’s water, about 700 BCE, and today',
-  lon: 35.2358, lat: 31.7722, tag: [-46, -36],
+  lon: 35.2358, lat: 31.7722, tag: [-46, -42],
   eras: [
     { id: 'then', name: 'Then', when: 'about 700 BCE', terrain: 'hezekiah/terrain-then.json',
       model: async ground => (await import('./then.js')).build({ ground }),
