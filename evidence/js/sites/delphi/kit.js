@@ -30,7 +30,7 @@ export function rect(q, to) {
   if (to && d[0] * (to[0] - c[0]) + d[1] * (to[1] - c[1]) < 0) d = d.map(x => -x); return { x: c[0], z: c[1], u: l[k], v: l[1 - k], ry: Math.atan2(-d[1], d[0]) };
 }
 export const local = (o, u, v) => [o.x + Math.cos(o.ry) * u + Math.sin(o.ry) * v, o.z - Math.sin(o.ry) * u + Math.cos(o.ry) * v];
-const into = (o, x, z) => { const a = x - o.x, b = z - o.z, c = Math.cos(o.ry), s = Math.sin(o.ry); return [a * c - b * s, a * s + b * c]; };
+export const into = (o, x, z) => { const a = x - o.x, b = z - o.z, c = Math.cos(o.ry), s = Math.sin(o.ry); return [a * c - b * s, a * s + b * c]; };
 export const TEMPLE = { ...rect(RECT.temple, [60, -50]), u: 60.32, v: 23.82 };
 export const THEATRE = { x: -52.5, z: -15, y: 18, ry: 0, up: Math.atan2(-0.866, -0.5), r0: 9.3, rows: 35, tread: 0.76, rise: 0.37 };
 export const STADIUM = { x: -284, z: -31.5, u: 178, v: 27, ry: Math.atan2(96.6, 155.5) };
@@ -84,7 +84,8 @@ export async function groundMesh(L, meta, tint) {
 }
 
 export const K = { PLAIN: 0, ASHLAR: 1, ROOF: 2, POLY: 3, FRIEZE: 4, PAVE: 5, METAL: 6, STUCCO: 7, DOOR: 8 };
-async function skin() {
+async function skin(turn = 0.7147) {
+  const TC = Math.cos(turn).toFixed(4), TS = Math.sin(turn).toFixed(4);
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92 }), P = await photos('plaster', 'tiles', 'blocks', 'rock');
   m.onBeforeCompile = s => { Object.assign(s.uniforms, P);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK; varying vec3 vL,vS,vF,vW; varying float vK; varying mat3 vM;')
@@ -101,7 +102,7 @@ async function skin() {
         if(k==3&&!top){ vec2 w=vec2(u,vW.y)/1.05,i=floor(w); float a=9.,b=9.,id=0.; for(int e=-1;e<2;e++)for(int o=-1;o<2;o++){ vec2 t=i+vec2(o,e),h=cell2(t); float d=length(t+h*.8+.1-w); if(d<a){b=a;a=d;id=h.x;}else if(d<b)b=d; } c*=(.86+.26*id)*(1.-.5*(1.-smoothstep(.015,.05+p*2.,b-a))*(1.-smoothstep(.15,.6,p))); }
         if(k==2){ float across=vL.x, w=1.-smoothstep(.12,.4,p); float r=(f.y>.2?vL.z:vL.y)*1.05; vec3 q=texture2D(uS_tiles,vec2(across,r*sign(vF.z+.001))/7.6+vW.zx*0.).xyz; gTilt+=1.1*vec3(q.x*2.-1.,0.,-(q.y*2.-1.)*sign(vF.z+.001)); c*=.50+1.0*q.z; c=mix(c,c*vec3(.86,.93,1.),smoothstep(.55,.35,q.z)*.6); c*=.90+.2*n2(floor(vec2(across/.9,r/1.7))*3.3); }
         if(k==4&&!top){ float P=vS.y*1.43, x=abs(fract(u/P+.5)-.5)*P, tw=vS.y*.30; float w=1.-smoothstep(.2,.8,p); if(x<tw&&y<vS.y*.36&&y>-vS.y*.5) c=mix(c,vec3(.055,.10,.22),.85*w)*(1.-.35*w*ln(abs(x-tw*.45)-.0,tw*.10,p)); else c=mix(c,vec3(.66,.60,.50)*(.8+.3*g),.5*w); if(y<-vS.y*.44) c=mix(c,vec3(.36,.07,.05),.8*w); }
-        if(k==5){ vec2 t=vW.xz*mat2(.755,-.655,.655,.755)/vec2(1.5,1.1); t.x+=.5*floor(t.y); vec2 e=abs(fract(t)-.5); c*=1.-.35*max(ln(e.x-.5,.012,p),ln(e.y-.5,.014,p))*(1.-smoothstep(.1,.5,p)); c*=.90+.2*n2(floor(t)*4.7); }
+        if(k==5){ vec2 t=vW.xz*mat2(${TC},-${TS},${TS},${TC})/vec2(1.5,1.1); t.x+=.5*floor(t.y); vec2 e=abs(fract(t)-.5); c*=1.-.35*max(ln(e.x-.5,.012,p),ln(e.y-.5,.014,p))*(1.-smoothstep(.1,.5,p)); c*=.90+.2*n2(floor(t)*4.7); }
         if(k==7) c*=1.-.25*(1.-smoothstep(.0,.9,vL.y+vS.y*.5));
         if(k==8){ c*=1.-.5*max(ln(abs(u),.015,p),ln(abs(fract(y/.9)-.5)*.9-.45,.02,p)); }
         vec3 o=vL+fract(vS.zxy*3.71)*5.; if(k==0||k==1||k==4||k==5) c*=face3(uS_blocks,o,vF,k==5?2.6:7.3,k==0?.22:.30)*face3(uS_plaster,o,vF,.9,.35); if(k==3) c*=face3(uS_rock,o,vF,2.4,.55); if(k==7) c*=face3(uS_plaster,o,vF,1.7,.8);
@@ -113,6 +114,7 @@ async function skin() {
 const lathe = (P, n, flute = 0) => { const g = new THREE.LatheGeometry(P.map(p => new THREE.Vector2(...p)), n); if (flute) { const a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), t = Math.atan2(z, x), k = 1 - flute * Math.abs(Math.sin(t * 10)); a.setX(i, x * k); a.setZ(i, z * k); } g.computeVertexNormals(); } return g; };
 const SHAPES = {
   box: () => new THREE.BoxGeometry(1, 1, 1), column: () => lathe([[0.5, 0], [0.497, 0.2], [0.482, 0.45], [0.452, 0.7], [0.405, 1]], 80, 0.055), shaft: () => lathe([[0.5, 0], [0.49, 0.4], [0.42, 1]], 18), drum: () => { const g = new THREE.CylinderGeometry(0.5, 0.5, 1, 26); g.translate(0, 0.5, 0); return g; },
+  jar: () => lathe([[0.06, 0], [0.2, 0.05], [0.42, 0.3], [0.5, 0.55], [0.42, 0.72], [0.2, 0.84], [0.17, 0.93], [0.24, 1], [0.15, 0.99]], 14),
   echinus: () => lathe([[0.36, 0], [0.39, 0.18], [0.47, 0.55], [0.5, 0.85], [0.48, 1]], 26), gable: () => { const g = new THREE.BufferGeometry(), a = [-0.5, 0, 0.5], b = [0.5, 0, 0.5], c = [0.5, 1, 0], d = [-0.5, 1, 0], e = [-0.5, 0, -0.5], f = [0.5, 0, -0.5]; g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, d, f, e, d, f, d, c, b, f, c, e, a, d, a, e, f, a, f, b].flat(), 3)); g.computeVertexNormals(); return g; },
   disc: () => { const g = new THREE.SphereGeometry(0.5, 16, 8); return g; },
   crown: () => { const g = new THREE.IcosahedronGeometry(0.5, 2), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(a, i), k = 0.78 + 0.5 * noise(v.x * 5 + v.y * 3 + 7, v.z * 5 - v.y * 4 + 3); a.setXYZ(i, v.x * k, v.y * k, v.z * k); v.normalize(); v.y = v.y * 0.8 + 0.25; v.normalize(); g.attributes.normal.setXYZ(i, v.x, v.y, v.z); } return g; },
@@ -125,13 +127,16 @@ export class Kit {
   /** y is the foot of the thing, whatever its shape */
   add(s, x, y, z, w, h, d, ry, c, k = 0, tone = 1, rx = 0, rz = 0) { (this.l[s] ??= []).push([x, s === 'box' || s === 'disc' || s === 'crown' ? y + h / 2 : y, z, w, h, d, ry, c, k, tone, rx, rz]); }
   box(...a) { this.add('box', ...a); }
+  /** a paved area of any outline, its top at y */
+  slab(pts, y, c, kind = K.PAVE, deep = 0.6, tone = 1) { (this.slabs ??= []).push({ pts, y, deep, c, kind, tone }); }
   /** the same inside a turned frame o */
   at(o, s, u, y, v, w, h, d, c, k, tone, turn = 0) { const [x, z] = local(o, u, v); this.add(s, x, y, z, w, h, d, o.ry + turn, c, k, tone); }
   /** eyes: [x, z] of the places people stand; statues far from all of them are drawn lighter */
-  async meshes(eyes = []) {
+  async meshes(eyes = [], turn) {
     const all = this.l.person ?? [], near = e => eyes.some(q => Math.hypot(q[0] - e[0], q[1] - e[2]) < 20); this.l.person = all.filter(near); this.l.personFar = all.filter(e => !near(e)); for (const s of ['person', 'personFar']) if (!this.l[s].length) delete this.l[s];
-    const mat = await skin(), out = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(); mat.side = THREE.DoubleSide; const front = await skin();
+    const mat = await skin(turn), out = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(); mat.side = THREE.DoubleSide; const front = await skin(turn);
     for (const [s, L] of Object.entries(this.l)) { await breathe(); const g = await SHAPES[s](), m = new THREE.InstancedMesh(g, s === 'gable' ? front : front, L.length), k = new Float32Array(L.length); L.forEach((e, i) => { M.compose(P.set(e[0], e[1], e[2]), Q.setFromEuler(E.set(e[10], e[6], e[11], 'YXZ')), S.set(e[3], e[4], e[5])); m.setMatrixAt(i, M); m.setColorAt(i, C.copy(e[7]).multiplyScalar(e[9])); k[i] = e[8]; }); g.setAttribute('aK', new THREE.InstancedBufferAttribute(k, 1)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = s; out.push(m); }
+    for (const { pts, y, deep, c, kind, tone } of this.slabs ?? []) { const q = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], -p[1]))), { depth: deep, bevelEnabled: false }); q.rotateX(-Math.PI / 2); q.translate(0, y - deep, 0); q.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array([kind]), 1)); const m = new THREE.InstancedMesh(q, front, 1); m.setMatrixAt(0, M.identity()); m.setColorAt(0, C.copy(c).multiplyScalar(tone)); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.name = 'slab'; out.push(m); }
     mat.dispose(); return out;
   }
 }
@@ -152,16 +157,16 @@ export function treasury(k, q, y, to, c, { h = 4.6, tile = lin('#a9714e'), paint
   k.at(o, 'box', 0, f + h, 0, L + 0.15, h * 0.12, B + 0.15, c, 0); k.at(o, 'box', 0, f + h * 1.12, 0, L + 0.12, h * 0.13, B + 0.12, c, K.FRIEZE); roof(k, o, L + 0.15, B + 0.15, f + h * 1.25, 0.27, tile, c, paint); return { o, f, L, B, h };
 }
 /** a stoa: long hall, open with columns toward "to" (a point); wall behind */
-export function stoa(k, q, y, to, c, { h = 5, step = 3, tile = lin('#a9714e'), t = 0.62 } = {}) {
-  const o = rect(q), [, v] = into(o, ...to), s = Math.sign(v), w = 0.6; steps(k, o, o.u, o.v, y + 0.6, 2, 0.3, 0.3, c); const f = y + 0.6, L = o.u - 1, B = o.v - 1;
-  k.at(o, 'box', 0, f, -s * (B / 2 - w / 2), L, h, w, c, K.ASHLAR); for (const e of [-1, 1]) k.at(o, 'box', e * (L / 2 - w / 2), f, 0, w, h, B - 0.6, c, K.ASHLAR); const n = Math.max(2, Math.round((L - 3) / step)); for (let i = 0; i <= n; i++) doric(k, o, -L / 2 + 1.4 + (L - 2.8) * i / n, f, s * (B / 2 - 0.5), t, h, c);
+export function stoa(k, q, y, to, c, { h = 5, step = 3, tile = lin('#a9714e'), t = 0.62, fluted = true, ground = 0.6 } = {}) {
+  const o = rect(q), [, v] = into(o, ...to), s = Math.sign(v), w = 0.6; steps(k, o, o.u, o.v, y + ground, 2, 0.3, 0.3, c); const f = y + ground, L = o.u - 1, B = o.v - 1;
+  k.at(o, 'box', 0, f, -s * (B / 2 - w / 2), L, h, w, c, K.ASHLAR); for (const e of [-1, 1]) k.at(o, 'box', e * (L / 2 - w / 2), f, 0, w, h, B - 0.6, c, K.ASHLAR); const n = Math.max(2, Math.round((L - 3) / step)); for (let i = 0; i <= n; i++) doric(k, o, -L / 2 + 1.4 + (L - 2.8) * i / n, f, s * (B / 2 - 0.5), t, h, c, fluted);
   k.at(o, 'box', 0, f + h, 0, L + 0.1, h * 0.12, B + 0.1, c, 0); k.at(o, 'box', 0, f + h * 1.12, 0, L + 0.06, h * 0.12, B + 0.06, c, K.FRIEZE); roof(k, o, L + 0.1, B + 0.1, f + h * 1.24, 0.30, tile, c, c); return { o, f, s };
 }
 /** a wall that follows the ground */
 export function wallAlong(k, L, H, pts, h, t, c, kind, skip = () => false, drop = 3) { for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [d, e] = pts[i], l = Math.hypot(d - a, e - b), n = Math.max(1, Math.round(l / 4)), ry = Math.atan2(-(e - b), d - a); for (let j = 0; j < n; j++) { const x = a + (d - a) * (j + 0.5) / n, z = b + (e - b) * (j + 0.5) / n; if (skip(x, z, i, j)) continue; const g = Math.max(H(x + Math.sin(ry), z + Math.cos(ry)), H(x - Math.sin(ry), z - Math.cos(ry))), hh = typeof h === 'function' ? h(x, z) : h; k.box(x, g - drop, z, l / n + 0.06, hh + drop, t, ry, c, kind); } } }
 /** the seats of the theatre as one stepped surface */
-export async function seats(color, worn = 0) {
-  const { x, y, z, up, r0, rows, tread, rise } = THEATRE, A = 100 * Math.PI / 180, N = 120, p = [], ix = [], prof = [[r0 + 0.2, 0]]; let r = r0 + 1.1, h = 0.35; prof.push([r, 0]); for (let i = 0; i < rows; i++) { if (i === 27) { prof.push([r, h], [r + 1.6, h]); r += 1.6; h += 0.5; } prof.push([r, h]); r += tread; prof.push([r, h]); h += rise; } prof.push([r, h + 1], [r + 0.9, h + 1], [r + 0.9, h - 14]);
+export async function seats(color, worn = 0, th = THEATRE) {
+  const { x, y, z, up, r0, rows, tread, rise, gap = 27, half = 100, drop = 14 } = th, A = half * Math.PI / 180, N = 120, p = [], ix = [], prof = [[r0 + 0.2, 0]]; let r = r0 + 1.1, h = 0.35; prof.push([r, 0]); for (let i = 0; i < rows; i++) { if (i === gap) { prof.push([r, h], [r + 1.6, h]); r += 1.6; h += 0.5; } prof.push([r, h]); r += tread; prof.push([r, h]); h += rise; } prof.push([r, h + 1], [r + 0.9, h + 1], [r + 0.9, h - drop]);
   for (let j = 0; j <= N; j++) { if (j % 12 === 0) await breathe(); const a = up - A + 2 * A * j / N, c = Math.cos(a), s = Math.sin(a); prof.forEach(([q, g], i) => { const lift = worn * (noise(i * 0.8, j * 0.35) - 0.5) * 0.35; p.push(x + c * q, y + g + lift, z + s * q); }); }
   const n = prof.length; for (let j = 0; j < N; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + n; ix.push(a, a + 1, b, a + 1, b + 1, b); }
   const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g0.setIndex(ix); const g = g0.toNonIndexed(); g.computeVertexNormals();

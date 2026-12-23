@@ -60,7 +60,7 @@ const TAN = Math.tan(14 * Math.PI / 180);
 export class ArtifactViewer {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(28, 1, 0.004, 10); this.root = new THREE.Group(); this.scene.add(this.root);
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(28, 1, 0.004, 60); this.root = new THREE.Group(); this.scene.add(this.root);
     // studio light for lit objects: a warm key from the upper left, a cool fill, and a rim from behind
     const key = new THREE.DirectionalLight(0xfff1dc, 3.9), rim = new THREE.DirectionalLight(0xbcd4ff, 1.1), c = key.shadow.camera; key.position.set(-0.9, 1.15, 1.2); rim.position.set(1, 0.5, -0.8);
     key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(c, { left: -0.3, right: 0.3, top: 0.3, bottom: -0.3, near: 1, far: 2.6 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.0006;
@@ -106,7 +106,7 @@ export class ArtifactViewer {
   }
   /** distance at which everything fits */
   fit() { const [a0, b0, sz] = this.item.size, q = Math.abs(Math.sin(this.s.roll)), sx = a0 + (b0 - a0) * q, sy = b0 + (a0 - b0) * q, w = this.goal.join ? 0.40 : (sx + sz * 0.25) * 1.19, h = (sy + sz * 0.25) * 1.19, a = this.W * (1 - this.inset.l - this.inset.r) / (this.H * (1 - this.inset.t - this.inset.b)), t = TAN * 2 * (1 - this.inset.t - this.inset.b); return Math.max(h / t, w / (t * a)); }
-  home() { Object.assign(this.goal, { yaw: this.item.view[0], pitch: this.item.view[1], roll: 0, x: this.goal.join ? -0.062 : 0, y: this.wide() ? -0.055 : 0, z: this.wide() ? 1.1 : 1 }); this.wake(); }
+  home() { Object.assign(this.goal, { yaw: this.item.view[0], pitch: this.item.view[1], roll: 0, x: this.goal.join ? -0.062 : 0, y: this.wide() ? -0.055 * Math.max(1, this.item.size[0] / 0.72) : 0, z: this.wide() ? 1.1 : 1 }); this.wake(); }
   wide() { return this.item.size[0] > this.item.size[1] * 1.6 && this.item.size[0] > 0.5 && this.W > this.H && !this.inset.l && !this.inset.r; }   // a broad stone sits a little higher, clear of its title
   resize(W, H, dpr) { this.W = W; this.H = H; this.renderer.setPixelRatio(Math.min(dpr, 2)); this.renderer.setSize(W, H, false); this.camera.aspect = W / H; this.wake(); }
   setInset(i) { this.inset = i; this.wake(); }
