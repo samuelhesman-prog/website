@@ -2,6 +2,7 @@
 // [S] places and outlines as in kit.js; which things stand again: temple columns at the east end, the Athenian treasury, the altar of the Chians, three slim columns of the stoa    [C] heights of ruined walls, loose blocks, plants
 // DIDACTIC [C]: the piece with Gallio's name is in the Delphi Archaeological Museum. It stands on a block beside the temple here, on the terrace the letter belongs to; the exact wall is not known to us.
 import * as THREE from 'three';
+import { plant } from '../../trees.js';
 import { breathe, asset } from '../../earth.js';
 import * as D from './kit.js';
 const { K, lin, local, rect, RECT, px, T } = D;
@@ -38,15 +39,17 @@ export async function build({ ground }) {
   // ---- fallen blocks, cypresses, pines, scrub
   const built = (x, z, m) => Object.values(RECT).some(q => { const o = rect(q); return Math.hypot(x - o.x, z - o.z) < o.u / 2 + m; }) || Math.hypot(x - D.THEATRE.x, z - D.THEATRE.z) < 42;
   for (let i = 0; i < 1300; i++) { const x = rr(-70, 125), z = rr(-85, 110); if (!D.inWalls(x, z) || D.toLine(D.WAY, x, z)[0] < 2.6 || Math.hypot(x - D.THEATRE.x, z - D.THEATRE.z) < 40 || Math.hypot(x - D.TEMPLE.x, z - D.TEMPLE.z) < 16) continue; const u = D.toLine([local(D.TEMPLE, -30, 0), local(D.TEMPLE, 30, 0)], x, z)[0]; if (u < 14 || D.toLine([local(D.TEMPLE, -5, 19), local(D.TEMPLE, 25, 19)], x, z)[0] < 1.4) continue; block(x, z, rr(0.3, 1)); }
-  for (let i = 0; i < 2300; i++) { if (i % 100 === 0) await breathe(); const x = rr(-385, 385), z = rr(-385, 385), w = D.inWalls(x, z); if (Math.hypot(x, z) > 385 || built(x, z, 3) || r() < D.smooth(170, 390, Math.hypot(x, z)) * 0.9 || D.toLine(D.WAY, x, z)[0] < 4 || (w && r() < 0.9) || !clear(x, z) || D.toLine([S0, S1], x, z)[0] < 9 || D.toLine([local(D.STADIUM, -92, 0), local(D.STADIUM, 92, 0)], x, z)[0] < 27 || D.noise(x * 0.018 + 9, z * 0.018 + 4) * 0.7 + D.noise(x * 0.07, z * 0.07 + 8) * 0.3 < 0.45) continue; const y = H(x, z), s = rr(2.6, 6); if (r() < 0.25) k.add('cypress', x, y, z, s * 0.42, s * 2, s * 0.42, r() * 6, lin('#28361d'), 0, rr(0.8, 1.2)); else { k.add('shaft', x, y - 0.5, z, 0.4, s * 0.5, 0.4, 0, lin('#5a4a38')); k.add('crown', x, y + s * 0.2, z, s, s * 0.8, s, r() * 6, lin(z > 60 ? '#6b7450' : '#44562a'), 0, rr(0.8, 1.2)); } }
+  const trees = [];
+  for (let i = 0; i < 2300; i++) { if (i % 100 === 0) await breathe(); const x = rr(-385, 385), z = rr(-385, 385), w = D.inWalls(x, z); if (Math.hypot(x, z) > 385 || built(x, z, 3) || r() < D.smooth(170, 390, Math.hypot(x, z)) * 0.9 || D.toLine(D.WAY, x, z)[0] < 4 || (w && r() < 0.9) || !clear(x, z) || D.toLine([S0, S1], x, z)[0] < 9 || D.toLine([local(D.STADIUM, -92, 0), local(D.STADIUM, 92, 0)], x, z)[0] < 27 || D.noise(x * 0.018 + 9, z * 0.018 + 4) * 0.7 + D.noise(x * 0.07, z * 0.07 + 8) * 0.3 < 0.45) continue; const y = H(x, z), s = rr(2.6, 6); trees.push(r() < 0.25 ? { kind: 'cypress', x, y, z, h: s * 2.1 } : { kind: z > 60 ? 'olive' : r() < 0.5 ? 'pine' : 'oak', x, y, z, h: s * 1.2, tone: rr(0.85, 1.15) }); }
   // ---- the block that carries the find
   { const y = H(...F); k.box(F[0], y - 0.3, F[1], 0.62, 1.32, 0.36, D.TEMPLE.ry, lime, K.PLAIN, 1.05); }
+  const grove = await plant(trees, { eyes: [[0, 0]], near: [70, 380] }); group.add(grove);
   group.add(await D.groundMesh(L, meta, (x, z) => { const a = 1 - D.smooth(1.9, 3.2, D.toLine(D.WAY, x, z)[0]), t = Math.max(a, D.inWalls(x, z) ? 0.35 * D.noise(x * 0.3, z * 0.3) : 0); const n = D.noise(x * 0.05 + 3, z * 0.05) * 0.6 + D.noise(x * 0.21, z * 0.21 + 7) * 0.4, g = D.smooth(0.30, 0.70, n) * (1 - a), f = D.smooth(385, 230, Math.hypot(x, z)), c = [D.mix(D.mix(0.86, 0.70, g), 1.2, t), D.mix(D.mix(0.98, 0.92, g), 1.34, t), D.mix(D.mix(1.08, 0.84, g), 1.6, t)]; return c.map(v => D.mix(1, v, f)); }), ...await k.meshes());
   const lean = 0.09, position = new THREE.Vector3(F[0], H(...F) + 1.02 + 0.161, F[1]), quaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(-lean, D.TEMPLE.ry, 0, 'YXZ'));
   const to = (x, z, y, X, Z, Yy) => { const dx = X - x, dz = Z - z; return { x, z, y, yaw: (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, pitch: Math.atan2(Yy - y, Math.hypot(dx, dz)) * 180 / Math.PI }; };
   const e = local(D.TEMPLE, 45, -9.5), w = [24.5, 56], a = D.THEATRE.up + 0.28, q = D.THEATRE.r0 + 1.1 + 24 * D.THEATRE.tread + 0.4, th = [D.THEATRE.x + Math.cos(a) * q, D.THEATRE.z + Math.sin(a) * q], c = local(D.TEMPLE, 30, 3);
   return {
-    group, update() {}, clearRadius: D.R, wideShadows: true,
+    group, update(t) { grove.userData.tick(t); }, clearRadius: D.R, wideShadows: true,
     stands: [{ id: 'letter', name: 'The letter', ...to(...seat, H(...seat) + 1.6, F[0], F[1], position.y + 0.12), fov: 56 }, { id: 'temple', name: 'The temple of Apollo', ...to(...e, Math.max(T, H(...e)) + 1.7, ...c, T + 5), fov: 70 }, { id: 'way', name: 'The Sacred Way', ...to(...w, H(...w) + 1.7, 7, 60, H(7, 60) + 3), fov: 66 }, { id: 'theatre', name: 'The theatre', ...to(...th, D.THEATRE.y + 0.35 + 24 * D.THEATRE.rise + 1.7, 5, 20, 5), fov: 66 }],
     hotspots: [{ id: 'letter', position, quaternion, width: 0.30, height: 0.322 }],
     stone: map => ({ front: new THREE.MeshStandardMaterial({ map, roughness: 0.95, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.15 }), body: new THREE.MeshStandardMaterial({ color: 0x8d7f70, roughness: 1 }) }),

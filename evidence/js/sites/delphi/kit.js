@@ -2,7 +2,9 @@
 //
 // [S] outlines and places of the buildings: OpenStreetMap (ODbL); enclosure wall, theatre centre and smaller things: plan by Tomisti (CC BY-SA 4.0), laid over it (they agree to about 3-5 m)
 // [S] temple 60.32 x 23.82 m, 6 x 15 Doric columns; theatre about 35 rows    [C] exact heights of terraces (the free height data is coarse), all heights of small buildings
+import { statue } from '../../people.js';
 import * as THREE from 'three';
+import { photos, SURFACE, TILT } from '../../surfaces.js';
 import { breathe, loadTexture } from '../../earth.js';
 import { NOISE, noise } from '../hezekiah/tunnel.js';
 
@@ -67,12 +69,12 @@ export async function groundMesh(L, meta, tint) {
   } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); if (g.attributes.normal.getY(S * 5) < 0) { g.setIndex(ix.reverse()); g.computeVertexNormals(); }
   const N = g.attributes.normal; for (let k = 0; k < n; k++) { const e = smooth(R - 60, R - 5, rad[k / S | 0]) * 0.9 + 0.1, v = new THREE.Vector3(N.getX(k), N.getY(k), N.getZ(k)).lerp(new THREE.Vector3(0, 1, 0), e).normalize(); N.setXYZ(k, v.x, v.y, v.z); }
-  const m = new THREE.MeshStandardMaterial({ map: await loadTexture(lv.img, 8), vertexColors: true, roughness: 1 });
-  m.onBeforeCompile = s => {
+  const m = new THREE.MeshStandardMaterial({ map: await loadTexture(lv.img, 8), vertexColors: true, roughness: 1 }), PH = await photos('soil', 'rock', 'grass');
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, PH);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG,vU;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position; vU=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG,vU; ${NOISE}`).replace('#include <color_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG,vU; ${NOISE} ${SURFACE(['soil','rock','grass'])}`).replace('#include <normal_fragment_maps>', TILT('mat3(viewMatrix)')).replace('#include <color_fragment>', `
       { float st=smoothstep(.80,.62,normalize(vU).y); vec2 w=vec2(vG.x-vG.z,vG.y*1.6); float ro=n2(w*.35)*.45+n2(w*1.3)*.35+n2(w*5.+vG.x)*.2; vec3 rock=mix(vec3(.30,.245,.165),vec3(.47,.41,.31),ro); rock=mix(rock,vec3(.17,.19,.09),smoothstep(.55,.7,n2(vG.xz*.5+vG.y*.3))*.7); diffuseColor.rgb=mix(diffuseColor.rgb,rock,st*.9);
-        float d=max(length(fwidth(vG.xz)),.004); float fine=(n2(vG.xz*1.3)-.5)*.35*(1.-smoothstep(.3,1.,d))+(n2(vG.xz*6.)-.5)*.35*(1.-smoothstep(.05,.2,d))+(n2(vG.xz*37.)-.5)*.35*(1.-smoothstep(.008,.035,d)); diffuseColor.rgb*=1.+fine; }
+        float d=max(length(fwidth(vG.xz)),.004); float fine=(n2(vG.xz*1.3)-.5)*.35*(1.-smoothstep(.3,1.,d))+(n2(vG.xz*6.)-.5)*.35*(1.-smoothstep(.05,.2,d))+(n2(vG.xz*37.)-.5)*.35*(1.-smoothstep(.008,.035,d)); diffuseColor.rgb*=1.+fine*.5; float walk=smoothstep(1.12,1.4,vColor.r); diffuseColor.rgb*=mix(mix(flat2(uS_grass,vG.xz,3.1,1.0),flat2(uS_soil,vG.xz,3.4,.95),walk),1.,st); if(st>.01) diffuseColor.rgb*=mix(1.,wrap3(uS_rock,vG,normalize(vU),9.,1.1),st); }
       #include <color_fragment>`)
       // far off and at its rim the ground turns into the plain terrain picture around it, haze included
       .replace('#include <opaque_fragment>', `{ float far=length(vViewPosition), k=max(smoothstep(600.,2600.,far),smoothstep(${(R - 70).toFixed(1)},${(R - 4).toFixed(1)},length(vG.xz))); outgoingLight=mix(outgoingLight,texture2D(map,vMapUv).rgb,k); outgoingLight=mix(outgoingLight,vec3(.55,.66,.78),1.-exp(-far/120000.)); }
@@ -82,12 +84,12 @@ export async function groundMesh(L, meta, tint) {
 }
 
 export const K = { PLAIN: 0, ASHLAR: 1, ROOF: 2, POLY: 3, FRIEZE: 4, PAVE: 5, METAL: 6, STUCCO: 7, DOOR: 8 };
-function skin() {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.92 });
-  m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK; varying vec3 vL,vS,vF,vW; varying float vK;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz)); vL=position*vS; vF=normal; vK=aK; vW=(instanceMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL,vS,vF,vW; varying float vK; ${NOISE}
+async function skin() {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.92 }), P = await photos('plaster', 'tiles', 'blocks', 'rock');
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, P);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK; varying vec3 vL,vS,vF,vW; varying float vK; varying mat3 vM;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz)); vM=normalMatrix*mat3(instanceMatrix[0].xyz/vS.x,instanceMatrix[1].xyz/vS.y,instanceMatrix[2].xyz/vS.z); vL=position*vS; vF=normal; vK=aK; vW=(instanceMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL,vS,vF,vW; varying float vK; varying mat3 vM; ${NOISE} ${SURFACE(['plaster','tiles','blocks','rock'])}
       float ln(float x,float w,float p){ return 1.-smoothstep(w,w+p,abs(x)); }
       vec2 cell2(vec2 p){ return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -97,13 +99,14 @@ function skin() {
         if(k!=6&&k!=8&&k!=2) c*=1.-.13*smoothstep(.5,.8,n2(vec2((vW.x+vW.z)*1.9,vW.y*.22)))*(top?.3:1.);
         if(k==1&&!top){ float r=floor(vW.y/.5), a=abs(fract(vW.y/.5)-.5)*.5, b=abs(fract(u/1.3+r*.5)-.5)*1.3; c*=1.-.42*max(ln(a-.25,.007,p),ln(b-.65,.007,p))*(1.-smoothstep(.1,.45,p)); c*=.93+.14*n2(vec2(r*3.1,floor(u/1.3+r*.5)*5.3)); }
         if(k==3&&!top){ vec2 w=vec2(u,vW.y)/1.05,i=floor(w); float a=9.,b=9.,id=0.; for(int e=-1;e<2;e++)for(int o=-1;o<2;o++){ vec2 t=i+vec2(o,e),h=cell2(t); float d=length(t+h*.8+.1-w); if(d<a){b=a;a=d;id=h.x;}else if(d<b)b=d; } c*=(.86+.26*id)*(1.-.5*(1.-smoothstep(.015,.05+p*2.,b-a))*(1.-smoothstep(.15,.6,p))); }
-        if(k==2){ float across=vL.x, w=1.-smoothstep(.12,.4,p); c*=1.-.30*w*ln(abs(fract(across/.66)-.5)*.66-.33,.05,p); float r=(f.y>.2?vL.z:vL.y); c*=1.-.22*w*ln(abs(fract(r/.8)-.5)*.8-.4,.03,p); c*=.86+.26*n2(floor(vec2(across/.66,r/.8))*3.3); }
+        if(k==2){ float across=vL.x, w=1.-smoothstep(.12,.4,p); float r=(f.y>.2?vL.z:vL.y)*1.05; vec3 q=texture2D(uS_tiles,vec2(across,r*sign(vF.z+.001))/7.6+vW.zx*0.).xyz; gTilt+=1.1*vec3(q.x*2.-1.,0.,-(q.y*2.-1.)*sign(vF.z+.001)); c*=.50+1.0*q.z; c=mix(c,c*vec3(.86,.93,1.),smoothstep(.55,.35,q.z)*.6); c*=.90+.2*n2(floor(vec2(across/.9,r/1.7))*3.3); }
         if(k==4&&!top){ float P=vS.y*1.43, x=abs(fract(u/P+.5)-.5)*P, tw=vS.y*.30; float w=1.-smoothstep(.2,.8,p); if(x<tw&&y<vS.y*.36&&y>-vS.y*.5) c=mix(c,vec3(.055,.10,.22),.85*w)*(1.-.35*w*ln(abs(x-tw*.45)-.0,tw*.10,p)); else c=mix(c,vec3(.66,.60,.50)*(.8+.3*g),.5*w); if(y<-vS.y*.44) c=mix(c,vec3(.36,.07,.05),.8*w); }
         if(k==5){ vec2 t=vW.xz*mat2(.755,-.655,.655,.755)/vec2(1.5,1.1); t.x+=.5*floor(t.y); vec2 e=abs(fract(t)-.5); c*=1.-.35*max(ln(e.x-.5,.012,p),ln(e.y-.5,.014,p))*(1.-smoothstep(.1,.5,p)); c*=.90+.2*n2(floor(t)*4.7); }
         if(k==7) c*=1.-.25*(1.-smoothstep(.0,.9,vL.y+vS.y*.5));
         if(k==8){ c*=1.-.5*max(ln(abs(u),.015,p),ln(abs(fract(y/.9)-.5)*.9-.45,.02,p)); }
+        vec3 o=vL+fract(vS.zxy*3.71)*5.; if(k==0||k==1||k==4||k==5) c*=face3(uS_blocks,o,vF,k==5?2.6:7.3,k==0?.22:.30)*face3(uS_plaster,o,vF,.9,.35); if(k==3) c*=face3(uS_rock,o,vF,2.4,.55); if(k==7) c*=face3(uS_plaster,o,vF,1.7,.8);
         diffuseColor.rgb=c; }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(int(vK+.5)==6) roughnessFactor=.42;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(int(vK+.5)==6) metalnessFactor=.45;');
+      .replace('#include <normal_fragment_maps>', TILT('vM')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(int(vK+.5)==6) roughnessFactor=.42;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(int(vK+.5)==6) metalnessFactor=.45;');
   };
   return m;
 }
@@ -114,11 +117,7 @@ const SHAPES = {
   disc: () => { const g = new THREE.SphereGeometry(0.5, 16, 8); return g; },
   crown: () => { const g = new THREE.IcosahedronGeometry(0.5, 2), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(a, i), k = 0.78 + 0.5 * noise(v.x * 5 + v.y * 3 + 7, v.z * 5 - v.y * 4 + 3); a.setXYZ(i, v.x * k, v.y * k, v.z * k); v.normalize(); v.y = v.y * 0.8 + 0.25; v.normalize(); g.attributes.normal.setXYZ(i, v.x, v.y, v.z); } return g; },
   cypress: () => lathe([[0.02, 0], [0.3, 0.07], [0.48, 0.25], [0.5, 0.42], [0.36, 0.7], [0.15, 0.92], [0, 1]], 9),
-  person: () => { // a standing figure in a long cloak, one unit tall
-    const g = [], add = (h, x = 0, y = 0, z = 0) => { h.translate(x, y, z); g.push(h.toNonIndexed()); }, body = lathe([[0.02, 0.01], [0.105, 0.015], [0.10, 0.2], [0.098, 0.42], [0.112, 0.60], [0.128, 0.72], [0.115, 0.79], [0.045, 0.835], [0.036, 0.87]], 22), a = body.attributes.position;
-    for (let i = 0; i < a.count; i++) { const y = a.getY(i), t = Math.atan2(a.getZ(i), a.getX(i)), k = 1 + 0.10 * Math.sin(t * 9 + y * 7) * (1 - y) + 0.05 * Math.sin(t * 5 - y * 11); a.setXYZ(i, a.getX(i) * k * 1.18, y, a.getZ(i) * k * 0.8); } body.computeVertexNormals(); add(body);
-    const head = new THREE.SphereGeometry(0.056, 12, 9); head.scale(0.86, 1.22, 1); add(head, 0, 0.925, 0.008); const arm = new THREE.CapsuleGeometry(0.03, 0.2, 3, 8); arm.rotateX(-0.9); arm.rotateZ(-0.15); add(arm, 0.12, 0.62, 0.07); const arm2 = new THREE.CapsuleGeometry(0.03, 0.26, 3, 8); add(arm2, -0.142, 0.60, 0.0);
-    const n = g.reduce((s, h) => s + h.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3); let o = 0; for (const h of g) { P.set(h.attributes.position.array, o); N.set(h.attributes.normal.array, o); o += h.attributes.position.array.length; } const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return out; },
+  person: () => statue(), personFar: () => statue('talker', 2),
 };
 export const lin = h => new THREE.Color(h);
 export class Kit {
@@ -128,9 +127,11 @@ export class Kit {
   box(...a) { this.add('box', ...a); }
   /** the same inside a turned frame o */
   at(o, s, u, y, v, w, h, d, c, k, tone, turn = 0) { const [x, z] = local(o, u, v); this.add(s, x, y, z, w, h, d, o.ry + turn, c, k, tone); }
-  async meshes() {
-    const mat = skin(), out = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(); mat.side = THREE.DoubleSide; const front = skin();
-    for (const [s, L] of Object.entries(this.l)) { await breathe(); const g = SHAPES[s](), m = new THREE.InstancedMesh(g, s === 'gable' ? front : front, L.length), k = new Float32Array(L.length); L.forEach((e, i) => { M.compose(P.set(e[0], e[1], e[2]), Q.setFromEuler(E.set(e[10], e[6], e[11], 'YXZ')), S.set(e[3], e[4], e[5])); m.setMatrixAt(i, M); m.setColorAt(i, C.copy(e[7]).multiplyScalar(e[9])); k[i] = e[8]; }); g.setAttribute('aK', new THREE.InstancedBufferAttribute(k, 1)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = s; out.push(m); }
+  /** eyes: [x, z] of the places people stand; statues far from all of them are drawn lighter */
+  async meshes(eyes = []) {
+    const all = this.l.person ?? [], near = e => eyes.some(q => Math.hypot(q[0] - e[0], q[1] - e[2]) < 20); this.l.person = all.filter(near); this.l.personFar = all.filter(e => !near(e)); for (const s of ['person', 'personFar']) if (!this.l[s].length) delete this.l[s];
+    const mat = await skin(), out = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(); mat.side = THREE.DoubleSide; const front = await skin();
+    for (const [s, L] of Object.entries(this.l)) { await breathe(); const g = await SHAPES[s](), m = new THREE.InstancedMesh(g, s === 'gable' ? front : front, L.length), k = new Float32Array(L.length); L.forEach((e, i) => { M.compose(P.set(e[0], e[1], e[2]), Q.setFromEuler(E.set(e[10], e[6], e[11], 'YXZ')), S.set(e[3], e[4], e[5])); m.setMatrixAt(i, M); m.setColorAt(i, C.copy(e[7]).multiplyScalar(e[9])); k[i] = e[8]; }); g.setAttribute('aK', new THREE.InstancedBufferAttribute(k, 1)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = s; out.push(m); }
     mat.dispose(); return out;
   }
 }
@@ -164,8 +165,8 @@ export async function seats(color, worn = 0) {
   for (let j = 0; j <= N; j++) { if (j % 12 === 0) await breathe(); const a = up - A + 2 * A * j / N, c = Math.cos(a), s = Math.sin(a); prof.forEach(([q, g], i) => { const lift = worn * (noise(i * 0.8, j * 0.35) - 0.5) * 0.35; p.push(x + c * q, y + g + lift, z + s * q); }); }
   const n = prof.length; for (let j = 0; j < N; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + n; ix.push(a, a + 1, b, a + 1, b + 1, b); }
   const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g0.setIndex(ix); const g = g0.toNonIndexed(); g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG; ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
-    { vec2 q=vG.xz-vec2(${x.toFixed(2)},${z.toFixed(2)}); float a=atan(q.y,q.x)-(${up.toFixed(4)}); a=mod(a+3.14159,6.28318)-3.14159; float r=length(q), st=.4488, d=abs(fract(a/st)-.5)*st*r; float p=max(length(fwidth(q)),.004); diffuseColor.rgb*=.78+.42*(n2(q*.9)*.5+n2(q*5.)*.5); if(r>${(r0 + 1.1).toFixed(2)}&&d<.42) diffuseColor.rgb*=.80; float b=abs(fract(a*r0_(r)/1.2)-.5)*1.2; diffuseColor.rgb*=1.-.3*(1.-smoothstep(.0,.012+p,.6-b))*(1.-smoothstep(.08,.3,p)); }`).replace('void main() {', 'float r0_(float r){ return floor(r); }\nvoid main() {'); };
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide }), PH = await photos('blocks'); m.onBeforeCompile = s => { Object.assign(s.uniforms, PH); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vG; ${NOISE} ${SURFACE(['blocks'])}`).replace('#include <color_fragment>', `#include <color_fragment>
+    diffuseColor.rgb*=flat2(uS_blocks,vG.xz+vG.y,2.7,.5); { vec2 q=vG.xz-vec2(${x.toFixed(2)},${z.toFixed(2)}); float a=atan(q.y,q.x)-(${up.toFixed(4)}); a=mod(a+3.14159,6.28318)-3.14159; float r=length(q), st=.4488, d=abs(fract(a/st)-.5)*st*r; float p=max(length(fwidth(q)),.004); diffuseColor.rgb*=.78+.42*(n2(q*.9)*.5+n2(q*5.)*.5); if(r>${(r0 + 1.1).toFixed(2)}&&d<.42) diffuseColor.rgb*=.80; float b=abs(fract(a*r0_(r)/1.2)-.5)*1.2; diffuseColor.rgb*=1.-.3*(1.-smoothstep(.0,.012+p,.6-b))*(1.-smoothstep(.08,.3,p)); }`).replace('void main() {', 'float r0_(float r){ return floor(r); }\nvoid main() {'); };
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.name = 'seats'; return { mesh: o, top: r, high: h };
 }
 export { smooth, mix, noise };

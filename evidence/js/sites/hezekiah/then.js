@@ -1,13 +1,13 @@
 // The tunnel about 700 BCE, at the moment the inscription describes: the last rock between the two crews gives way.
 // The course and the cuts that lead nowhere are recorded [S]. Crew size, dress, lamps, baskets and the shape of the last hole are imagined [C].
 import * as THREE from 'three';
-import { figure, FIG } from '../lachish/then.js';
+import { lampFolk, LAMPLIT, MOVE, SKIN } from '../../people.js';
 import * as T from './tunnel.js';
 import { route, ancientCity } from './surface.js';
 const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export async function build({ ground }) {
   const group = new THREE.Group(), below = new THREE.Group(), above = new THREE.Group(); group.add(below, above);
-  const rock = T.rockMaterial(), wall = T.passage(rock), line = route(ground, true), M = T.path.meet, L = T.walk.length; below.add(wall, ...T.ends(rock)); above.add(line, ...ancientCity(ground));
+  const rock = T.rockMaterial(), wall = T.passage(rock), line = route(ground, true), M = T.path.meet, L = T.walk.length; below.add(wall, ...T.ends(rock)); above.add(line, ...await ancientCity(ground));
   const hole = { x: -0.06, y: 1.22, r: 0.19 }; for (const d of [-1, 1]) below.add(T.plug(rock, M + d * 0.16, d, hole));
   // ---- lamps: open clay saucers with a pinched lip, set in small ledges along the wall
   const lamps = [], flames = [], pottery = [], put = (s, side, y, bright = 1) => { const p = T.place(s, side, y); p.out = T.right(s).multiplyScalar(Math.sign(side)); pottery.push(p); const f = p.clone().add(new THREE.Vector3(0, 0.045, 0)); flames.push({ p: f, size: 0.045 }); lamps.push({ s, p: f.clone().add(new THREE.Vector3(0, 0.05, 0)), color: [1.0 * bright, 0.56 * bright, 0.22 * bright], reach: 5.5 }); };
@@ -26,9 +26,8 @@ export async function build({ ground }) {
   const basket = white(new THREE.LatheGeometry([[0, 0], [0.13, 0], [0.165, 0.10], [0.18, 0.20], [0.165, 0.205], [0.15, 0.13], [0, 0.15]].map(([x, y]) => new THREE.Vector2(x, y)), 16)), bs = [T.place(M - 2.35, -0.14, 0.03), T.place(M + 2.6, 0.15, 0.03), T.place(M + 5.0, 0.75, 0.03)]; inst(basket, bs, plain, [0.42, 0.29, 0.14]);
   inst(white(new THREE.DodecahedronGeometry(1, 0)), bs.flatMap(b => Array.from({ length: 7 }, () => ({ p: b.clone().add(new THREE.Vector3((r() - 0.5) * 0.2, 0.17 + r() * 0.05, (r() - 0.5) * 0.2)), r: [r() * 6, r() * 6, 0], k: [0.05, 0.04, 0.045], c: [0.6, 0.52, 0.4] }))), plain);
   // ---- the crews
-  const people = [[M - 0.98, -0.20, 1, 7, 512 | 32, 2.7, '#8d7a5c'], [M + 1.0, 0.22, -1, 7, 512 | 32, 2.4, '#9a8a70'], [M + 5.2, 1.0, 0, 8, 512, 1, '#6f5a44']], geo = figure(true), fm = T.propMaterial({ head: FIG, body: 'vec3 p=position,n=normal; pose(p,n);', instanced: true, colour: '(color*(aTint<.5?vec3(1.):aTint<1.5?instanceColor:aTint<2.5?vec3(aB.y):aTwo))' });
-  const crew = new THREE.InstancedMesh(geo, fm, people.length), o = new THREE.Object3D(), A = [], B = [], C = []; people.forEach(([s, u, dir, pose, flags, speed, robe], i) => { const p = T.place(s, u, 0.03), t = T.path.dir(s); let y = Math.atan2(t.x * dir, t.z * dir); if (!dir) { const x = T.right(s); y = Math.atan2(-x.x - t.x * 0.8, -x.z - t.z * 0.8); } o.position.copy(p); o.rotation.set(0, y, 0); o.scale.setScalar(0.94); o.updateMatrix(); crew.setMatrixAt(i, o.matrix); crew.setColorAt(i, new THREE.Color(robe)); A.push(pose, i * 2.1, speed, 0); B.push(flags, 0.95, 0, 0.62); C.push(...lin('#b9a88a')); });
-  for (const [n, v, k] of [['aA', A, 4], ['aB', B, 4], ['aTwo', C, 3]]) geo.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(v), k)); crew.frustumCulled = false; below.add(crew);
+  const crew = [[M - 0.98, -0.20, 1, 'hewer', 2.7, '#8d7a5c'], [M + 1.0, 0.22, -1, 'hewer', 2.4, '#9a8a70'], [M + 5.2, 1.0, 0, 'youth', 1, '#6f5a44']].map(([s, u, dir, kind, pace, tunic], i) => { const p = T.place(s, u, 0.03), t = T.path.dir(s); let ry = Math.atan2(t.x * dir, t.z * dir); if (!dir) { const x = T.right(s); ry = Math.atan2(-x.x - t.x * 0.8, -x.z - t.z * 0.8); } return { kind, x: p.x, y: p.y, z: p.z, ry, s: 0.94, skin: SKIN[i], hair: '#17110d', tunic, mantle: tunic, phase: i * 2.1, pace, amp: 0.62, move: dir ? MOVE.pick : MOVE.idle }; });
+  below.add(await lampFolk(crew, T.propMaterial(LAMPLIT), T.light.uTime));
   const look = (s, id, name) => { const e = T.stand(s), h = T.place(M, hole.x * 0.4, hole.y), x = h.x - e.x, z = h.z - e.z; return { ...e, id, name, fov: 64, yaw: Math.atan2(x, -z) * 180 / Math.PI, pitch: Math.atan2(h.y - e.y, Math.hypot(x, z)) * 180 / Math.PI }; };
   return {
     group, walk: { ...T.walk, limits: s => s < M ? [1.6, M - 1.9] : [M + 1.9, L - 2.2] },

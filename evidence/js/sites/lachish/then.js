@@ -14,6 +14,7 @@
 // The outer line of defence is also debated: a revetment holding up a glacis (U15 p. 722, followed here) or a true second wall,
 // and some date it to the Middle Bronze Age rather than the Iron Age. It was standing in 701 BCE on either view.
 import * as THREE from 'three';
+import { loadPeople, Crowd, SKIN, HAIR, MOVE } from '../../people.js';
 import { mergeVertices } from 'three/BufferGeometryUtils';
 import { breathe } from '../../earth.js';
 
@@ -427,72 +428,15 @@ function partPlants(ctx) {
 }
 
 // ------------------------------------------------------------------------------------------------ people
-const PT = { body: 0, legL: 1, legR: 2, armL: 3, armR: 4, skirt: 5, scarf: 6, helmet: 7, stone: 8, bow: 9, sling: 10, pick: 11, spear: 12, basket: 13, shield: 14, hair: 15 };
 const FL = { scarf: 1, helmet: 2, stone: 4, bow: 8, sling: 16, pick: 32, spear: 64, basket: 128, shield: 256, hair: 512 }, POSE = { stand: 0, walk: 1, pass: 2, shoot: 3, sling: 4, pick: 5, brace: 6 };
-export function figure(fine) {
-  const S = new Shape(), part = [], tint = [], W = [1, 1, 1], sk = lin('#93633f'), ha = lin('#1f1510'); let P = 0, T = 0; const mark = f => { const a = S.p.length / 3; f(); for (let i = a; i < S.p.length / 3; i++) { part.push(P); tint.push(T); } };
-  const loft = (rings, n0, col, small) => { if (small && !fine) return; const n = fine ? Math.max(4, Math.round(n0 * .8)) : Math.max(4, Math.round(n0 * .42)); if (!fine && rings.length > 3) rings = rings.filter((_, k) => k % 2 === 0 || k === rings.length - 1); mark(() => { const id = rings.map(([x, y, z, a, b, c, dx = 0], k) => Array.from({ length: n }, (_, i) => { const f = i / n * 6.28318, q = rings[Math.min(k + 1, rings.length - 1)], o = rings[Math.max(0, k - 1)], sl = ((o[3] + o[4]) - (q[3] + q[4])) / 2 / (Math.abs(q[1] - o[1]) || .02) * Math.sign(q[1] - o[1] || 1), nx = Math.cos(f) / (a || .01), nz = Math.sin(f) / (b || .01), l = Math.hypot(nx, nz), m = Math.hypot(1, sl); return S.v([x + Math.cos(f) * a, y, z + Math.sin(f) * b], [nx / l / m, sl / m, nz / l / m], c || col || W); })), up = rings[rings.length - 1][1] > rings[0][1]; for (let k = 1; k < rings.length; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = id[k - 1][i], b = id[k][i], c = id[k][j], d = id[k - 1][j]; if (up) S.i.push(a, b, c, a, c, d); else S.i.push(a, c, b, a, d, c); } }); };
-  const bar = (a, b, w, h, c) => mark(() => { if (fine) return S.bar(a, b, w, h, c); const up = Math.abs(b[1] - a[1]) > Math.abs(b[2] - a[2]), k = w * 1.2, o = up ? [k, 0, 0] : [0, k, 0], m = (p, q) => p.map((v, i) => v + o[i] * q); S.quad(m(a, -.5), m(a, .5), m(b, .5), m(b, -.5), c, up ? [0, 0, 1] : [1, 0, 0]); }), set = (p, t) => { P = PT[p]; T = t; };
-  for (const s of [1, -1]) {
-    set(s > 0 ? 'legL' : 'legR', 2); loft([[s * .09, .88, 0, .08, .085], [s * .09, .5, .012, .054, .057], [s * .09, .34, -.016, .056, .06], [s * .09, .16, -.004, .038, .042], [s * .09, .05, -.01, .04, .046]], 7, sk); loft([[s * .09, .085, .02, .036, .06], [s * .09, .045, .05, .044, .11], [s * .09, 0, .05, .046, .12]], 7, tone(sk, .72), true);
-    set(s > 0 ? 'armL' : 'armR', 1); loft([[s * .165, 1.395, 0, .03, .035], [s * .192, 1.365, 0, .046, .056], [s * .204, 1.27, 0, .053, .06], [s * .218, 1.14, -.004, .052, .055]], 7, W); set(s > 0 ? 'armL' : 'armR', 2); loft([[s * .217, 1.17, 0, .041, .043], [s * .22, 1.06, -.008, .04, .042], [s * .217, .87, .05, .027, .03], [s * .213, .8, .07, .026, .042], [s * .207, .74, .085, .014, .024]], 6, sk);
-  }
-  set('body', 1); loft([[0, .87, 0, .17, .125], [0, 1.02, 0, .155, .108], [0, 1.2, .006, .182, .118], [0, 1.33, 0, .2, .1], [0, 1.385, -.002, .165, .078], [0, 1.425, -.004, .06, .056]], 12, W); set('body', 3); loft([[0, .96, 0, .172, .125], [0, 1.03, 0, .165, .118]], 12, W);
-  set('skirt', 1); loft([[0, .92, 0, .17, .122], [0, .74, 0, .19, .148], [0, .56, 0, .2, .16], [0, .4, 0, .208, .168]], 14, W); set('skirt', 3); loft([[0, .4, 0, .209, .169], [0, .34, 0, .212, .172]], 14, W);
-  set('body', 2); loft([[0, 1.38, -.01, .056, .056], [0, 1.5, .01, .05, .052]], 7, sk, true); loft([[0, 1.45, .045, .034, .034], [0, 1.5, .02, .064, .078], [0, 1.56, .012, .071, .089], [0, 1.62, .006, .071, .088], [0, 1.67, 0, .04, .05], [0, 1.685, 0, 0, 0]], 11, sk); loft([[0, 1.525, .096, .014, .02], [0, 1.545, .098, .014, .018], [0, 1.58, .09, .008, .01]], 5, sk, true);
-  set('body', 0); loft([[0, 1.415, .07, .02, .016], [0, 1.45, .068, .042, .03], [0, 1.5, .056, .052, .042], [0, 1.522, .036, .064, .055]], 8, lin('#2b1d14'), false); if (fine) for (const s of [-1, 1]) bar([s * .018, 1.57, .092], [s * .046, 1.568, .08], .012, .012, ha);
-  set('hair', 0); loft([[0, 1.43, -.045, .062, .045], [0, 1.52, -.028, .08, .076], [0, 1.6, -.008, .081, .094], [0, 1.67, -.002, .05, .06], [0, 1.695, 0, 0, 0]], 9, ha);
-  set('scarf', 3); loft([[0, 1.36, -.06, .1, .05], [0, 1.46, -.035, .09, .07], [0, 1.555, -.016, .087, .092], [0, 1.6, -.002, .089, .102], [0, 1.655, 0, .082, .092], [0, 1.705, 0, .045, .05], [0, 1.715, 0, 0, 0]], 10, W); loft([[.085, 1.3, .0, .022, .03], [.09, 1.45, .01, .024, .04], [.082, 1.58, .01, .02, .05]], 5, tone(W, .9), true); // headcloth with its end hanging by the ear [S, U15 p. 732]
-  set('helmet', 0); const ir = lin('#8f8c84'); loft([[0, 1.57, 0, .093, .108, C.bronze], [0, 1.61, 0, .092, .106, C.bronze], [0, 1.62, 0, .089, .102, ir], [0, 1.72, 0, .066, .074, ir], [0, 1.83, -.005, .028, .03, ir], [0, 1.9, -.008, .008, .008, ir], [0, 1.91, -.008, 0, 0, ir]], 11); for (const s of [-1, 1]) loft([[s * .078, 1.47, .02, .012, .032], [s * .088, 1.58, .01, .012, .045]], 5, ir); // pointed helmet with ear flaps [S, reliefs]
-  set('stone', 0); mark(() => S.turn(0, .98, .47, fine ? [[.02, -.09], [.1, -.05], [.12, .03], [.08, .1], [0, .11]] : [[.02, -.09], [.12, .01], [0, .11]], fine ? 7 : 5, C.lime[0]));
-  set('bow', 0); const bn = fine ? 8 : 4, bw = Array.from({ length: bn + 1 }, (_, k) => { const f = (k - bn / 2) / (bn / 2); return [.14, 1.46 + f * .62, .74 - f * f * .24]; }); for (let k = 1; k <= bn; k++) bar(bw[k - 1], bw[k], .028, .035, C.wood[2]); bar(bw[0], [.1, 1.46, .16], .006, .006, C.tent[0]); bar(bw[bn], [.1, 1.46, .16], .006, .006, C.tent[0]); bar([.1, 1.46, .16], [.14, 1.46, .86], .012, .012, C.reed[0]); set('bow', 0); bar([-.1, 1.05, -.14], [.14, 1.52, -.15], .11, .09, C.hide[0]);
-  set('sling', 0); bar([-.2, 1.92, .1], [-.2, 1.95, .82], .014, .014, C.hide[0]); mark(() => S.turn(-.2, 1.9, .86, [[0, -.04], [.045, 0], [0, .05]], 6, C.lime[2])); set('pick', 0); bar([-.2, .8, .02], [-.2, .84, .72], .035, .035, C.wood[1]); bar([-.2, .62, .74], [-.2, 1.08, .66], .04, .05, C.iron);
-  set('spear', 0); bar([-.3, .02, .3], [-.3, 2.25, .26], .026, .026, C.wood[1]); bar([-.3, 2.2, .26], [-.3, 2.48, .255], .05, .016, C.iron); set('basket', 0); mark(() => S.turn(-.17, 1.45, -.02, [[.12, 0], [.2, .1], [.22, .26], [.19, .28], [0, .36]], fine ? 9 : 6, [C.reed[1], C.reed[0], C.reed[2], C.lime[1], C.lime[0]]));
-  set('shield', 3); mark(() => { const a = S.p.length; S.turn(0, 0, 0, [[.36, 0], [.34, .03], [.12, .05], [.1, .09], [0, .1]], fine ? 12 : 7, [[.7, .7, .7], W, W, [1.3, 1.25, 1.1], [1.3, 1.25, 1.1]]); for (let i = a; i < S.p.length; i += 3) { const [x, y, z] = S.p.slice(i, i + 3), [nx, ny, nz] = S.n.slice(i, i + 3); S.p[i] = x + .26; S.p[i + 1] = 1.12 - z; S.p[i + 2] = y + .36; S.n[i] = nx; S.n[i + 1] = -nz; S.n[i + 2] = ny; } });
-  const g = S.geometry(); g.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1)); g.setAttribute('aTint', new THREE.Float32BufferAttribute(tint, 1)); return g;
-}
-export const FIG = `attribute float aPart,aTint; attribute vec4 aA,aB; attribute vec3 aTwo; uniform float uTime;
-  void sw(inout vec3 p,inout vec3 n,vec2 v,float a){ float c=cos(a),s=sin(a); vec2 q=p.yz-v; p.yz=v+vec2(q.x*c+q.y*s,-q.x*s+q.y*c); n.yz=vec2(n.y*c+n.z*s,-n.y*s+n.z*c); }
-  void ty(inout vec3 p,inout vec3 n,vec2 v,float a){ float c=cos(a),s=sin(a); vec2 q=p.xz-v; p.xz=v+vec2(q.x*c+q.y*s,-q.x*s+q.y*c); n.xz=vec2(n.x*c+n.z*s,-n.x*s+n.z*c); }
-  bool has(float b){ return mod(floor(aB.x/b),2.)>.5; }
-  void pose(inout vec3 p,inout vec3 n){
-    int k=int(aA.x+.5); float ph=uTime*aA.z+aA.y,s=sin(ph),part=aPart,idle=sin(uTime*.8+aA.y); bool L=part==3.;
-    bool gone=(part==6.&&!has(1.))||(part==7.&&!has(2.))||(part==8.&&!(has(4.)&&(k!=2||cos(ph)>0.)))||(part==9.&&!has(8.))||(part==10.&&!has(16.))||(part==11.&&!has(32.))||(part==12.&&!has(64.))||(part==13.&&!has(128.))||(part==14.&&!has(256.))||(part==15.&&!has(512.));
-    if(gone){ p=vec3(0.,1.1,0.); return; }
-    if(part==5.) p.y=.92-(.92-p.y)*aB.w;
-    float walk=k==1?aA.w:0.;
-    if(part==1.||part==2.||part==5.){ float w=part==1.?1.:part==2.?0.:smoothstep(-.12,.12,p.x),m=part==5.?.7:1.,st=k==3||k==4||k==5||k==6||k==7?.26:k==2?.06:.03; float hip=mix(-s,s,w)*walk*m+(k==1?0.:mix(-st,st,w)*m),kn=mix(max(0.,-cos(ph)),max(0.,cos(ph)),w)*walk*1.7*m; if(p.y<.49) sw(p,n,vec2(.49,0.),-kn); sw(p,n,vec2(.88,0.),hip); }
-    if(part==3.||part==4.){ float a=(L?-s:s)*walk*.85+.06,e=.2+walk*.4; bool lo=p.y<1.09;
-      if(k==0){ a+=.03*idle; e+=.12; if(!L&&has(64.)){a=.55;e=.75;} if(L&&has(256.)){a=.2;e=1.2;} }
-      if(k==1&&!L&&has(128.)){ a=2.5; e=.9; }
-      if(k==2){ a=.62; e=.75; } if(k==3){ float dr=smoothstep(-.6,.2,s); a=L?1.62:1.15+.3*dr; e=L?.04:1.9*dr+.5; } if(k==4){ a=L?.7:2.75; e=L?.5:.12; }
-      if(k==5){ a=1.35+1.05*s; e=.35; } if(k==6){ a=1.2; e=.3; } if(k==7){ a=1.05+.45*s; e=.6; } if(k==8&&!L){ a=.75; e=.95; }
-      if(lo) sw(p,n,vec2(1.09,0.),e); sw(p,n,vec2(1.35,0.),a); if(k==2||k==5||k==7) p.x*=mix(1.,.55,smoothstep(1.12,.82,position.y)); }
-    if(part==10.) ty(p,n,vec2(-.2,.1),uTime*9.+aA.y);
-    if(part==11.&&k==5) sw(p,n,vec2(1.35,0.),.55+1.05*s); if(part==11.&&k==7) sw(p,n,vec2(1.35,0.),.25+.45*s);
-    bool up=part!=1.&&part!=2.&&part!=5.;
-    if(k==5&&up) sw(p,n,vec2(.92,0.),-.42+.3*s); // bending to the work
-    if(k==7&&up) sw(p,n,vec2(.92,0.),-.30+.16*s);   // a hewer in a low passage
-
-    if(k==2&&up){ sw(p,n,vec2(.92,0.),-.14); ty(p,n,vec2(0.),aA.w*s*1.05); }
-    if(k==0&&up) p.x+=.012*idle*(p.y-.8);
-    if(k==1) p.y+=.02*abs(cos(ph)); if(k==2&&!up) ty(p,n,vec2(0.),aA.w*s*.25);
-  }`;
-function figureMaterials(uTime) {
-  const mat = new THREE.MeshStandardMaterial({ roughness: .9, vertexColors: true, side: THREE.DoubleSide }), depth = new THREE.MeshDepthMaterial();
-  mat.onBeforeCompile = sh => { sh.uniforms.uTime = uTime; sh.vertexShader = FIG + '\nvarying vec4 vF; varying vec3 vT;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vec3 posed=position; pose(posed,objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed=posed; vF=vec4(position.y,aTint,aB.z,atan(position.z,position.x)); vT=aTwo;').replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb=color*(aTint<.5?vec3(1.):aTint<1.5?instanceColor.rgb:aTint<2.5?vec3(aB.y):aTwo);');
-    sh.fragmentShader = 'varying vec4 vF; varying vec3 vT;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      if(vF.y>.5&&vF.y<1.5){ if(vF.z>.5&&vF.z<1.5&&vF.x>.98){ float rw=floor(vF.x*30.); vec2 q=vec2(fract(vF.w*5.5+mod(rw,2.)*.5)-.5,fract(vF.x*30.)); float e=smoothstep(.30,.5,length(vec2(q.x,(1.-q.y)*.55))); diffuseColor.rgb=mix(vec3(.30,.285,.26),vec3(.10,.09,.08),e); } // coat of scales
-        else if(vF.z>1.5) diffuseColor.rgb=mix(diffuseColor.rgb,vT,step(.74,fract(vF.x*7.))*.8); diffuseColor.rgb*=.94+.08*sin(vF.w*9.+vF.x*6.); }`); };
-  depth.onBeforeCompile = sh => { sh.uniforms.uTime = uTime; sh.vertexShader = FIG + '\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec3 dn=vec3(0.,1.,0.); pose(transformed,dn);'); };
-  mat.customProgramCacheKey = depth.customProgramCacheKey = () => 'lachishFigure'; return [mat, depth];
-}
-function partPeople(ctx) {
-  const { r, land, st, ground } = ctx, sets = [0, 1].map(() => ({ M: new Many(), a4: [], b4: [], two: [] })), H = (x, z) => x > -230 && x < 236 && z < 356 ? land.surface(x, z) : ground(x, z) + .3, safe = (x, z) => Math.hypot(x - st.ramp.x, z - st.ramp.z) > 3.1 && Math.hypot(x - st.wall.x, z - st.wall.z) > 3.1;
-  const put = (x, z, yaw, o) => { if (!o.path && !safe(x, z)) return -1; const h = r.range(.95, 1.05), lo = !o.path && Math.min(Math.hypot(x - st.ramp.x, z - st.ramp.z), Math.hypot(x - st.wall.x, z - st.wall.z)) > 13 || o.far ? 1 : 0, { M, a4, b4, two } = sets[lo]; M.add(xf(x, o.y ?? H(x, z), z, h, h, h, yaw), o.col); a4.push(o.pose ?? 0, o.phase ?? r() * 6.283, o.speed ?? 1, o.amp ?? 0); b4.push(o.flags ?? 0, r.range(.82, 1.12), o.pat ?? 0, o.skirt ?? .8); two.push(...(o.two ?? C.robe[0])); return [lo, M.n - 1]; };
-  const labourer = () => ({ col: vary(r, r.pick(C.robe), .12), two: vary(r, r.pick([C.robe[0], C.robe[3], C.red, C.tent[0]]), .1), flags: r() < .6 ? FL.scarf : FL.hair, skirt: r.range(.6, .95) }); // who the labourers were is not known
-  const soldier = () => ({ col: vary(r, r.pick([C.red, C.robe[2], C.blue, C.robe[4]]), .1), two: vary(r, r.pick([C.bronze, C.hide[0], C.red]), .1), flags: FL.helmet, pat: r() < .65 ? 1 : 0, skirt: r.range(.75, .95) });
-  const townsman = () => ({ col: vary(r, r.pick(C.robe), .1), two: vary(r, r.pick([C.robe[0], C.tent[2], C.blue, C.red]), .1), flags: FL.scarf, pat: r() < .15 ? 2 : 0, skirt: r.range(.85, 1.3) }), aim = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
+async function partPeople(ctx) {
+  const { r, land, st, ground } = ctx, crowd = new Crowd(await loadPeople(['passer', 'passer2', 'archer', 'bowman', 'slinger', 'digger', 'bracer', 'spearman', 'defender', 'porter', 'judean', 'elder', 'youth', 'woman', 'matron', 'jarbearer', 'girl', 'boy'])), H = (x, z) => x > -230 && x < 236 && z < 356 ? land.surface(x, z) : ground(x, z) + .3, safe = (x, z) => Math.hypot(x - st.ramp.x, z - st.ramp.z) > 3.1 && Math.hypot(x - st.wall.x, z - st.wall.z) > 3.1;
+  // which body: by who they are and what they do
+  const kindOf = o => { const w = o.who, q = o.pose ?? 0, F = o.flags ?? 0; if (q === POSE.pass) return r() < .6 ? 'passer' : 'passer2'; if (q === POSE.shoot) return w === 'soldier' ? 'archer' : 'bowman'; if (q === POSE.sling) return 'slinger'; if (q === POSE.pick) return 'digger'; if (F & FL.basket) return 'porter'; if (q === POSE.brace) return w === 'soldier' ? 'bracer' : 'passer2'; if (w === 'soldier') return 'spearman'; if (w === 'labourer') return 'passer2'; if (F & (FL.spear | FL.shield)) return 'defender'; return q === POSE.walk ? r.pick(['judean', 'judean', 'youth', 'woman', 'jarbearer', 'girl']) : r.pick(['judean', 'judean', 'elder', 'woman', 'matron', 'jarbearer', 'boy', 'girl']); };
+  const put = (x, z, yaw, o) => { if (!o.path && !safe(x, z)) return -1; const kind = kindOf(o), q = o.pose ?? 0; return crowd.add({ kind, x, y: o.y ?? H(x, z), z, ry: yaw, s: r.range(.95, 1.05), skin: r.pick(SKIN), hair: kind === 'elder' ? '#8d877b' : r.pick(HAIR.slice(0, 4)), tunic: o.col, mantle: o.two ?? C.robe[0], phase: o.phase ?? r() * 6.283, pace: o.speed ?? 1, amp: q === POSE.pass || q === POSE.walk ? o.amp : 1, move: q === POSE.pass ? MOVE.pass : q === POSE.walk ? MOVE.walk : q === POSE.sling ? MOVE.sling : q === POSE.pick ? MOVE.pick : MOVE.idle, roams: !!o.path }); };
+  const labourer = () => ({ who: 'labourer', col: vary(r, r.pick(C.robe), .12), two: vary(r, r.pick([C.robe[0], C.robe[3], C.red, C.tent[0]]), .1), flags: r() < .6 ? FL.scarf : FL.hair, skirt: r.range(.6, .95) }); // who the labourers were is not known
+  const soldier = () => ({ who: 'soldier', col: vary(r, r.pick([C.red, C.robe[2], C.blue, C.robe[4]]), .1), two: vary(r, r.pick([C.bronze, C.hide[0], C.red]), .1), flags: FL.helmet, pat: r() < .65 ? 1 : 0, skirt: r.range(.75, .95) });
+  const townsman = () => ({ who: 'townsman', col: vary(r, r.pick(C.robe), .1), two: vary(r, r.pick([C.robe[0], C.tent[2], C.blue, C.red]), .1), flags: FL.scarf, pat: r() < .15 ? 2 : 0, skirt: r.range(.85, 1.3) }), aim = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
   // human chains: neighbours turn in opposite time, so each stone is handed on
   ctx.haul.forEach((path, c) => path.forEach(([x, z, s], i) => { const n = path[Math.min(i + 1, path.length - 1)], p = path[Math.max(0, i - 1)], tx = n[0] - p[0], tz = n[1] - p[1], face = Math.atan2(-tz * s, tx * s), left = Math.sign(tx * Math.cos(face) - tz * Math.sin(face)), w = labourer(); put(x, z, face, { ...w, flags: w.flags | FL.stone, pose: POSE.pass, phase: (i % 2) * Math.PI + c * .9, speed: 1.9, amp: left }); }));
   // the head of the ramp: men behind the great shields, tipping stones over the edge
@@ -520,8 +464,8 @@ function partPeople(ctx) {
   const E = (d, l) => rampPoint(d, l), load = f => { const w = f(); return { ...w, flags: w.flags | FL.basket }; };
   route([[A.camp.x + 70, A.camp.z - 65], [-190, 325], [-165, 275], E(112, 14), E(98, 12)], 26, () => r() < .5 ? soldier() : load(labourer)); route([E(100, -30), E(80, -34), E(60, -36), E(74, -24), E(96, -20)], 9, () => load(labourer), true); route([[Q.x + 22, Q.z - 4], E(120, -16), E(96, -12), E(80, -13)], 14, () => load(labourer));
   route([[-66, 70], [-44, 72], [-26, 66], [-8, 72], [20, 96], [10, 120], [-24, 124], [-40, 122]], 22, () => r() < .6 ? load(townsman) : townsman());
-  const [mat, depth] = figureMaterials(ctx.uTime), meshes = sets.map(({ M, a4, b4, two }, i) => { const geo = figure(!i), mesh = M.mesh(geo, mat); for (const [n, a, k] of [['aA', a4, 4], ['aB', b4, 4], ['aTwo', two, 3]]) geo.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), k)); mesh.customDepthMaterial = depth; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); ctx.group.add(mesh); mesh.name = 'people' + i; return mesh; }), mesh = meshes[1]; ctx.people = sets[0].M.n + sets[1].M.n;
-  ctx.tick = t => { for (const w of walkers) { const s = (((w.at + w.v * t) % w.L) + w.L) % w.L, f = s / w.L * (w.P.length - 1), i = Math.min(w.P.length - 2, Math.floor(f)), k = f - i, a = w.P[i], b = w.P[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, g = Math.sign(w.v), e = Math.min(1, s / 1.5, (w.L - s) / 1.5); xf(mix(a[0], b[0], k) - dz / l * w.side, mix(a[1], b[1], k), mix(a[2], b[2], k) + dx / l * w.side, w.h, w.h * Math.max(.02, e), w.h, Math.atan2(dx * g, dz * g)).toArray(mesh.instanceMatrix.array, w.id[1] * 16); } mesh.instanceMatrix.needsUpdate = true; };
+  ctx.group.add(crowd.build()); ctx.people = crowd.folk.length;
+  ctx.tick = (t, camera) => { for (const w of walkers) { const s = (((w.at + w.v * t) % w.L) + w.L) % w.L, f = s / w.L * (w.P.length - 1), i = Math.min(w.P.length - 2, Math.floor(f)), k = f - i, a = w.P[i], b = w.P[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, g = Math.sign(w.v), e = Math.min(1, s / 1.5, (w.L - s) / 1.5); Object.assign(w.id, { x: mix(a[0], b[0], k) - dz / l * w.side, y: mix(a[1], b[1], k), z: mix(a[2], b[2], k) + dx / l * w.side, tall: Math.max(.02, e), ry: Math.atan2(dx * g, dz * g) }); } crowd.update(t, camera); };
 }
 
 function partAir(ctx) { // smoke from hearths and camp fires; arrows in flight
@@ -550,7 +494,7 @@ export async function build({ ground }) {
   partGround(ctx); await breathe(); partWalls(ctx); await breathe(); partGate(ctx); await breathe(); partPalace(ctx); await breathe(); partHouses(ctx); await breathe(); partRamp(ctx); await breathe(); partCamp(ctx); await breathe();
   for (const [x, z, y] of ctx.engineAt) ctx.engines.add(xf(x, land.surface(x, z), z, 1, 1, 1, y), [1, 1, 1]);
   { const y = Math.atan2(-AX.x, -AX.z), B = DIMENSIONS.rampBuiltTo; for (const l of [-1.75, 0, 1.75]) { const [x, z] = rampPoint(B + 1.4, l); ctx.screens.add(xf(x, rampAt(x, z) - .1, z, 1, 1, 1, y + r.range(-.04, .04)), vary(r, [1, 1, 1], .08)); } for (const s of [-1, 1]) for (const d of [32.2, 34.2]) { const [x, z] = rampPoint(d, s * 3); ctx.screens.add(xf(x, rampAt(x, z) - .1, z, 1, 1, 1, y - s * .55), vary(r, [1, 1, 1], .08)); } }
-  partPlants(ctx); await breathe(); partPeople(ctx); await breathe(); partAir(ctx); await breathe();
+  partPlants(ctx); await breathe(); await partPeople(ctx); await breathe(); partAir(ctx); await breathe();
   for (const [x, y, z] of ctx.roofs) for (let k = 0; k < 2; k++) ctx.jar(x + k * .5, y, z + r.range(-.4, .4));
   const add = (g, m, cast = true, order = 0, name) => { const k = new THREE.Mesh(g, m); k.castShadow = cast; k.receiveShadow = true; k.frustumCulled = false; k.renderOrder = order; k.name = name; group.add(k); };
   add(ctx.soil.geometry(), mats.soil, false, 1, 'ground'); for (const k of ['mud', 'stone', 'plain', 'ramp']) { add(ctx[k].geometry(), mats[k], true, 0, k); await breathe(); } add(ctx.dirt.geometry(), mats.dirt, false, 0, 'dirt');
@@ -562,6 +506,6 @@ export async function build({ ground }) {
     { id: 'ramp', name: 'On the siege ramp', x: rx, z: rz, y: rampAt(rx, rz) + 1.65, yaw: bear(rx, rz, K.x, K.z), pitch: 7, fov: 62 },
     { id: 'wall', name: 'On the city wall', x: wx, z: wz, y: spot.y + DIMENSIONS.wallHeight + 1.9, yaw: bear(wx, wz, A.rampFoot.x, A.rampFoot.z), pitch: -13, fov: 66 },
   ];
-  group.userData = { height: land.surface, people: ctx.people, houses: ctx.houses }; const update = t => { uTime.value = t; ctx.tick(t); }; update(0);
+  group.userData = { height: land.surface, people: ctx.people, houses: ctx.houses }; const update = (t, camera) => { uTime.value = t; ctx.tick(t, camera); }; update(0);
   return { group, update, clearRadius: 0, stands, hotspots: [] };
 }

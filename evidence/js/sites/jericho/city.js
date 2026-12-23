@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/BufferGeometryUtils';
 import { breathe } from '../../earth.js';
+import { loadPeople, Crowd, SKIN, HAIR } from '../../people.js';
 
 // ---------------------------------------------------------------------------------------------
 // Every measurement that may need correcting.
@@ -1335,20 +1336,6 @@ function lathe(profile, seg, cols) { // one colour per profile point
   for (let i = 0; i < n; i++) c.set(cols ? cols[i % profile.length] : [1, 1, 1], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 }
-function headAndArms() {
-  const b = new Builder(), sk = PAL.skin, ha = PAL.hair;
-  const g = lathe([[0.001, 1.42], [0.06, 1.44], [0.1, 1.52], [0.105, 1.58], [0.08, 1.66], [0.001, 1.7]], 6, [sk, sk, sk, ha, ha, ha]).toNonIndexed(), P = g.attributes.position, Q = g.attributes.normal, C = g.attributes.color;
-  for (let i = 0; i < P.count; i++) b.idx.push(b.vert([P.getX(i), P.getY(i), P.getZ(i)], [Q.getX(i), Q.getY(i), Q.getZ(i)], 0, 0, [C.getX(i), C.getY(i), C.getZ(i)]));
-  for (const s of [-1, 1]) {
-    const a = [s * 0.21, 1.32, 0], e = [s * 0.27, 0.8, 0.12];
-    for (const n of [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]]) { // forearm, four sides
-      const u = [Math.abs(n[2]) * 0.045, Math.abs(n[0]) * 0.045], o = [n[0] * 0.045, n[2] * 0.045], at = (p, k) => [p[0] + u[0] * k + o[0], p[1], p[2] + u[1] * k + o[1]];
-      b.quad(at(a, -1), at(a, 1), at(e, 1), at(e, -1), n, sk);
-    }
-    b.quad([s * 0.08 - 0.05, 0, 0.12], [s * 0.08 + 0.05, 0, 0.12], [s * 0.08 + 0.05, 0.16, 0.03], [s * 0.08 - 0.05, 0.16, 0.03], [0, 0.4, 0.9], sk);
-  }
-  return b.geometry();
-}
 // ---- figures seen from close by: people, donkeys and goats with moving limbs ----
 // Limbs move in the vertex shader. Each vertex carries a part number and a tint code
 // (0 own colour, 1 garment, 2 skin or hide, 3 second colour); each figure carries its gait and look.
@@ -1383,33 +1370,6 @@ class Figure {
     g.setIndex(this.idx); g.computeVertexNormals(); return g;
   }
 }
-function personFigure() {
-  const F = new Figure(), W = [1, 1, 1], sk = PAL.skin, ha = PAL.hair, P = PART, ring = (y, a, b, col, z = 0) => ({ c: [0, y, z], u: [a, 0, 0], v: [0, 0, b], col });
-  for (const s of [1, -1]) {
-    const L = s > 0 ? P.legL : P.legR, A = s > 0 ? P.armL : P.armR, x = s * 0.085;
-    F.tube([[x, 0.86, 0], [x, 0.49, 0.015], [x, 0.35, -0.018], [x, 0.18, -0.005], [x, 0.05, -0.012]], [0.078, 0.052, 0.055, 0.038, 0.036], 6, L, 2, sk, 0);
-    F.tube([[x, 0.045, -0.075], [x, 0.05, -0.03], [x, 0.04, 0.06], [x, 0.02, 0.17]], [[0.028, 0.03], [0.034, 0.045], [0.041, 0.034], [0.028, 0.014]], 6, L, 2, shade(sk, 0.75), 1);
-    F.tube([[s * 0.12, 1.372, -0.005], [s * 0.178, 1.338, 0], [s * 0.204, 1.26, 0], [s * 0.214, 1.13, -0.005]], [0.03, 0.052, 0.055, 0.051], 7, A, 1, [W, W, W, shade(W, 0.8)], 0); // short sleeve
-    F.tube([[s * 0.212, 1.18, 0], [s * 0.219, 1.07, -0.01], [s * 0.214, 0.86, 0.06]], [0.042, 0.04, 0.027], 6, A, 2, sk, 0);
-    F.tube([[s * 0.214, 0.87, 0.057], [s * 0.212, 0.81, 0.075], [s * 0.206, 0.74, 0.09]], [[0.024, 0.03], [0.022, 0.044], [0.014, 0.026]], 5, A, 2, sk, 1);
-  }
-  F.loft([ring(1.415, 0.06, 0.055, shade(W, 0.85), -0.005), ring(1.385, 0.125, 0.074, W, -0.005), ring(1.335, 0.178, 0.095, W), ring(1.21, 0.178, 0.116, W, 0.008), ring(1.02, 0.154, 0.105, W), ring(0.88, 0.174, 0.124, W, -0.005)], 12, P.body, 1, null, 0);
-  F.loft([ring(1.035, 0.16, 0.112, W), ring(0.98, 0.165, 0.117, W)], 12, P.body, 3, null, 0); // sash
-  F.loft([[0.9, 0.17, 0.12], [0.76, 0.186, 0.143], [0.6, 0.192, 0.152], [0.45, 0.198, 0.158], [0.3, 0.206, 0.166], [0.17, 0.216, 0.176]].map(([y, a, b], i) => ring(y, a, b, shade(W, i > 4 ? 0.72 : 1))), 16, P.skirt, 1, (f, k) => 1 + 0.018 * k * Math.cos(f * 6 + 0.6 * Math.sin(f * 2)) * (k > 0), 0);
-  F.tube([[0, 1.37, -0.01], [0, 1.5, 0.012]], [0.054, 0.049], 7, P.body, 2, sk, 0);
-  F.loft([[1.445, 0.03, 0.03, 0.045], [1.465, 0.05, 0.058, 0.03], [1.5, 0.064, 0.078, 0.02], [1.55, 0.07, 0.088, 0.013], [1.61, 0.072, 0.09, 0.007], [1.665, 0.036, 0.048, 0]].map(([y, a, b, z]) => ring(y, a, b, sk, z)), 11, P.body, 2);
-  F.tube([[0, 1.575, 0.095], [0, 1.545, 0.112], [0, 1.525, 0.1]], [[0.009, 0.01], [0.014, 0.012], [0.015, 0.012]], 4, P.body, 2, sk, 0); // nose
-  for (const s of [-1, 1]) F.tube([[s * 0.017, 1.566, 0.089], [s * 0.044, 1.566, 0.079]], [[0.004, 0.007], [0.004, 0.007]], 4, P.body, 0, ha, 0);
-  F.loft([[1.41, 0.06, 0.035, -0.055], [1.49, 0.079, 0.06, -0.04], [1.56, 0.083, 0.082, -0.023], [1.62, 0.081, 0.09, -0.004], [1.685, 0.036, 0.047, -0.004]].map(([y, a, b, z]) => ring(y, a, b, ha, z)), 10, P.hair, 0, null, 1);
-  F.loft([ring(1.598, 0.086, 0.102, W, 0.002), ring(1.622, 0.083, 0.099, W, 0)], 10, P.hair, 3, null, 0); // fillet round the hair
-  F.loft([[1.3, 0.15, 0.06, -0.075], [1.4, 0.115, 0.07, -0.048], [1.49, 0.092, 0.084, -0.032], [1.57, 0.089, 0.095, -0.016], [1.63, 0.082, 0.095, 0], [1.695, 0.036, 0.047, -0.002]].map(([y, a, b, z], i) => ring(y, a, b, shade(W, i < 1 ? 0.8 : 1), z)), 11, P.cover, 3, (f, k) => 1 + (k < 2 ? 0.05 * Math.cos(f * 5) : 0), 1);
-  F.loft([ring(1.602, 0.091, 0.105, lin('#5b3a26'), -0.002), ring(1.622, 0.088, 0.102, lin('#5b3a26'), -0.002)], 10, P.cover, 0, null, 0);
-  F.tube([[0, 1.515, 0.082], [0, 1.46, 0.09], [0, 1.385, 0.085]], [[0.05, 0.022], [0.05, 0.03], [0.01, 0.01]], 7, P.beard, 0, ha, 0);
-  F.loft([[1.68, 0.075], [1.7, 0.095], [1.725, 0.075]].map(([y, a]) => ring(y, a, a, lin('#c9a86a'))), 8, P.jar, 0, null, 0); // carrying ring and water jar
-  F.loft([[1.71, 0.05], [1.79, 0.14], [1.88, 0.165], [1.97, 0.145], [2.05, 0.056], [2.12, 0.072]].map(([y, a], i) => ring(y, a, a, i > 4 ? shade(PAL.jar[1], 0.6) : PAL.jar[1])), 10, P.jar, 0, null, 1);
-  F.tube([[-0.27, 0, 0.36], [-0.265, 1.55, 0.33]], [0.015, 0.013], 4, P.staff, 0, PAL.wood[1], 0);
-  return F.geometry();
-}
 function animalFigure(goat) {
   const F = new Figure(), P = PART, W = [1, 1, 1], pale = goat ? [1.1, 1.08, 1.05] : [1.5, 1.45, 1.4], dark = goat ? [0.6, 0.55, 0.5] : [0.5, 0.46, 0.44], g = goat ? 1 : 0;
   const body = [[-0.68, 0.98, 0.05, 0.06], [-0.63, 0.96, 0.16, 0.18], [-0.48, 0.95, 0.215, 0.245], [-0.25, 0.92, 0.23, 0.26 + g * 0.03], [0.02, 0.89, 0.245, 0.28 + g * 0.04], [0.26, 0.91, 0.225, 0.27 + g * 0.02], [0.44, 0.95, 0.19, 0.245], [0.56, 0.99, 0.13, 0.18], [0.62, 1.0, 0.06, 0.09]];
@@ -1437,27 +1397,6 @@ const POSE_COMMON = `
   // swing a point below pivot (y, z) forwards by angle a
   void swing(inout vec3 p, inout vec3 n, vec2 piv, float a) { float c = cos(a), s = sin(a); vec2 q = p.yz - piv; p.yz = piv + vec2(q.x * c + q.y * s, -q.x * s + q.y * c); n.yz = vec2(n.y * c + n.z * s, -n.y * s + n.z * c); }
   bool flag(float bit) { return mod(floor(aLook.y / bit), 2.0) > 0.5; }`;
-const POSE_PERSON = POSE_COMMON + `
-  void pose(inout vec3 p, inout vec3 n) {
-    float ph = uTime * aWalk.x + aWalk.y, A = aWalk.z, seat = aWalk.w, s = sin(ph), idle = sin(uTime * 0.8 + aWalk.y);
-    if ((aPart == 6.0 && !flag(1.0)) || (aPart == 9.0 && flag(1.0)) || (aPart == 7.0 && !flag(2.0)) || (aPart == 8.0 && !flag(4.0)) || (aPart == 10.0 && !flag(8.0))) { p = vec3(0.0, 1.2, 0.0); return; }
-    if (aPart == 5.0) p.y = 0.9 - (0.9 - p.y) * aLook.z;
-    if (aPart == 1.0 || aPart == 2.0 || aPart == 5.0) {
-      float w = aPart == 1.0 ? 1.0 : aPart == 2.0 ? 0.0 : smoothstep(-0.12, 0.12, p.x), k = aPart == 5.0 ? 0.68 : 1.0;
-      float hip = mix(mix(-s, s, w) * A * k, 1.5, seat), knee = mix(mix(max(0.0, -cos(ph)), max(0.0, cos(ph)), w) * A * 1.7 * k, 1.42, seat);
-      if (p.y < 0.49) swing(p, n, vec2(0.49, 0.0), -knee);
-      swing(p, n, vec2(0.88, 0.0), hip);
-    }
-    if (aPart == 3.0 || aPart == 4.0) {
-      bool L = aPart == 3.0; float still = A > 0.0 ? 0.0 : 1.0, talk = still * smoothstep(0.1, 0.9, sin(uTime * 0.55 + aWalk.y * 3.0));
-      float a = (L ? -s : s) * A * 0.85 + 0.04 + still * (L ? 0.1 + 0.03 * idle : 0.12 + talk * (0.45 + 0.12 * sin(uTime * 3.1 + aWalk.y))) + seat * 0.45, e = 0.18 + A * 0.4 + still * (L ? 0.25 : 0.3 + talk * 0.7) + seat * 0.4;
-      if (!L && flag(4.0)) { a = 2.72; e = 0.15; }
-      if (!L && flag(8.0)) { a = 0.5; e = 0.55; }
-      if (p.y < 1.08) swing(p, n, vec2(1.08, 0.0), e);
-      swing(p, n, vec2(1.34, 0.0), a);
-    }
-    if (aPart != 1.0 && aPart != 2.0 && aPart != 5.0) p.x += (1.0 - step(0.001, A)) * 0.012 * idle * (p.y - 0.8);
-  }`;
 const POSE_ANIMAL = POSE_COMMON + `
   void pose(inout vec3 p, inout vec3 n) {
     float ph = uTime * aWalk.x + aWalk.y, A = aWalk.z;
@@ -1496,7 +1435,7 @@ class FigureSet {
     set('aWalk', this.walk, 4); set('aLook', this.look, 4); set('aTwo', this.two, 3); m.customDepthMaterial = depth; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); return m;
   }
 }
-function partPeople(ctx) {
+async function partPeople(ctx) {
   const { site: S } = ctx, r = rng(2024), N = D.counts, sp = D.spring;
   // paths are lists of [x, y, z] at an even spacing, with a smoothed direction at each point
   const even = (pts) => {
@@ -1550,21 +1489,16 @@ function partPeople(ctx) {
     } else { const l = r.pick(lanes), p = r.pick(l.pts); still.push({ p: [p[0] + r.range(-0.4, 0.4), p[1], p[2] + r.range(-0.4, 0.4)], yaw: r() * 6.283 }); }
   }
   still.push(...ctx.extras);
-  const robe = new Instances(), skin = new Instances(), hi = new FigureSet(), k0 = D.personHeight / 1.66, moving = [];
-  const look = (o) => { // clothes and features; women carry the water
-    const woman = o.woman ?? r() < 0.5, jar = o.jar ?? (woman && r() < (o.p === water ? 0.65 : 0.12)), elder = o.seat > 0, flags = (r() < (elder ? 0.7 : 0.4) ? 1 : 0) + (!woman && (elder || r() < 0.7) ? 2 : 0) + (jar && !elder ? 4 : 0) + (!woman && !jar && (elder ? 0 : r() < 0.18) ? 8 : 0);
-    return { size: k0 * (woman ? r.range(0.88, 0.97) : r.range(0.96, 1.06)), robe: jitter(r, r.pick(PAL.robe), 0.12), two: jitter(r, r.pick(PAL.trim), 0.1), v: [r.range(0.75, 1.3), flags, woman || elder ? r.range(0.92, 1) : r.pick([0.52, 0.6, 0.9, 0.97]), r.pick([0, 0, 0, 1, 1, 2, 3])] };
+  const crowd = new Crowd(await loadPeople()), k0 = D.personHeight / 1.66, moving = [];
+  const person = (o, x, y, z, ry, walk) => { // women carry the water
+    const woman = o.woman ?? r() < 0.5, child = !o.seat && r() < 0.12, kind = o.seat ? 'seated' : child ? (walk ? 'girl' : r.pick(['girl', 'boy'])) : woman ? (r() < (o.p === water ? 0.65 : 0.12) ? 'jarbearer' : r.pick(['woman', 'woman', 'matron'])) : r() < 0.16 ? 'porter' : r.pick(walk ? ['youth', 'youth', 'listener'] : ['listener', 'listener', 'talker', 'elder', 'youth']);
+    return crowd.add({ kind, x, y: y - (o.seat ? 0.43 : 0), z, ry, s: k0 * r.range(0.95, 1.04), walk, phase: r() * 6.283, skin: r.pick(SKIN), hair: kind === 'elder' ? '#8d877b' : r.pick(HAIR.slice(0, 4)), tunic: jitter(r, r.pick(PAL.robe), 0.12), mantle: jitter(r, r.pick(PAL.trim), 0.1) });
   };
-  const person = (o, near, x, y, z, yaw, walk) => {
-    const c = look(o), m = xf(x, y - (o.seat ? 0.8 * c.size : 0), z, c.size, c.size, c.size, yaw);
-    if (near) return { set: hi, i: hi.add(m, c.robe, walk, c.v, c.two), size: c.size };
-    skin.add(m, shade([1, 1, 1], c.v[0])); robe.add(m, c.robe); return { set: null, i: robe.count - 1, size: c.size };
-  };
-  for (const q of still) person(q, S.near(q.p[0], q.p[2]) < 32, q.p[0], q.p[1], q.p[2], q.yaw, [0, r() * 6.283, 0, q.seat ?? 0]);
+  for (const q of still) person(q, q.p[0], q.p[1], q.p[2], q.yaw);
   const don = new FigureSet(), goat = new FigureSet(), hide = () => jitter(r, lin(r.pick(['#8d7a68', '#7a6a5c', '#9c8871', '#6b5a4c'])), 0.1);
   for (const w of walkers) {
     w.ph = r() * 6.283;
-    if (w.donkey) { w.size = r.range(0.9, 1); w.i = don.add(xf(0, 0, 0, 1, 1, 1), hide(), [w.v * 4.6 / w.size, w.ph, 0.34, 0], [1, r() < 0.8 ? 1 : 0, 0.18, 0], jitter(r, r.pick(PAL.cloth), 0.1)); moving.push(w); } else { Object.assign(w, person(w, w.p.hi, 0, 0, 0, 0, [w.v * 4.53, w.ph, 0.42, 0])); moving.push(w); }
+    if (w.donkey) { w.size = r.range(0.9, 1); w.i = don.add(xf(0, 0, 0, 1, 1, 1), hide(), [w.v * 4.6 / w.size, w.ph, 0.34, 0], [1, r() < 0.8 ? 1 : 0, 0.18, 0], jitter(r, r.pick(PAL.cloth), 0.1)); moving.push(w); } else { w.who = person(w, 0, 0, 0, 0, w.v * 4.53); moving.push(w); }
   }
   // animals that stand: tethered by the gate and at the spring, and three flocks
   for (const q of ctx.tethered) don.add(xf(q[0], q[1], q[2], q[4] ?? 0.95, q[4] ?? 0.95, q[4] ?? 0.95, q[3]), hide(), [0, r() * 6, 0, 0], [1, q[5] ?? 0, r.range(0.1, 0.9), 0], r.pick(PAL.cloth));
@@ -1575,20 +1509,16 @@ function partPeople(ctx) {
     if (S.near(p[0], p[1]) < 5 || segDist(p[0], p[1], S.outside) < 3.4) continue;
     const k = r.range(0.5, 0.68); goat.add(xf(p[0], S.height(p[0], p[1]) + (S.near(p[0], p[1]) < 30 ? 0.24 : 0.02), p[1], k, k, k, r() * 6), jitter(r, lin(r.pick(['#5a4433', '#2f2620', '#a88c6b', '#d8c8ae', '#6d4c35'])), 0.15), [0, r() * 6, 0, 0], [1, 0, r() < 0.6 ? r.range(1.1, 1.35) : 0.1, 0], [1, 1, 1]);
   }
-  const robes = robe.mesh(lathe([[0.2, 0.12], [0.23, 0.14], [0.17, 0.75], [0.15, 0.98], [0.21, 1.3], [0.15, 1.42], [0.03, 1.46]], 6), ctx.mat.painted), skins = skin.mesh(headAndArms(), ctx.mat.painted);
-  const folk = hi.mesh(personFigure(), POSE_PERSON, ctx.uTime), donkeys = don.mesh(animalFigure(false), POSE_ANIMAL, ctx.uTime), goats = goat.mesh(animalFigure(true), POSE_ANIMAL, ctx.uTime);
-  for (const m of [robes, skins]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
-  ctx.group.add(robes, skins, folk, donkeys, goats);
+  const donkeys = don.mesh(animalFigure(false), POSE_ANIMAL, ctx.uTime), goats = goat.mesh(animalFigure(true), POSE_ANIMAL, ctx.uTime);
+  ctx.group.add(crowd.build(), donkeys, goats);
   ctx.group.userData.walkersAt = (t) => moving.map((w) => [...place(w, t), w.donkey ? 1 : 0]); // for tests
-  ctx.updates.push((t) => {
+  ctx.updates.push((t, camera) => {
     for (const w of moving) {
       const q = place(w, t), z = w.size;
       if (w.donkey) { donkeys.setMatrixAt(w.i, xf(q[0], q[1] - 0.01, q[2], z, z, z, q[3])); continue; }
-      const ph = t * w.v * 4.53 + w.ph, bob = w.set ? Math.abs(Math.cos(ph)) * 0.03 - 0.035 : Math.abs(Math.sin(ph)) * 0.045;
-      xf(q[0], q[1] + bob, q[2], z, z, z, q[3] + Math.sin(ph) * 0.05, 0.03, Math.sin(ph) * 0.02);
-      if (w.set) folk.setMatrixAt(w.i, _m); else { robes.setMatrixAt(w.i, _m); skins.setMatrixAt(w.i, _m); }
+      const f = w.who; f.x = q[0]; f.y = q[1]; f.z = q[2]; f.ry = q[3];
     }
-    for (const m of [robes, skins, folk, donkeys]) m.instanceMatrix.needsUpdate = true;
+    crowd.update(t, camera); donkeys.instanceMatrix.needsUpdate = true;
   });
 }
 
@@ -1665,7 +1595,7 @@ export async function buildJericho({ ground, state = 'bronzeIII' }) {
     { const n = g.index.count / 6, a = Array.from(g.index.array); g.setIndex([...a.slice(0, 3 * n), ...a.slice(4 * n, 5 * n)]); g.clearGroups(); } // no underside, no back
     g.computeVertexNormals(); group.add(b.mesh(g, mat.rock)); add(b.hi, stoneGeometry(4, i), mat.stone);
   });
-  const update = (t) => { uTime.value = t; for (const u of ctx.updates) u(t); };
+  const update = (t, camera) => { uTime.value = t; for (const u of ctx.updates) u(t, camera); };
   update(0);
   // walled area in square metres, for checking against the published figure of about 7 ha
   let walled = 0; for (let i = 0; i < 720; i++) walled += ctx.site.Lr(i * DEG / 2) ** 2 / 2 * (DEG / 2);

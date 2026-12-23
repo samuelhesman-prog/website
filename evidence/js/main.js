@@ -3,6 +3,7 @@ import { loadEarth, pace, breathe } from './earth.js';
 import { makeFlight, viewPose, standPose, blend, pose, clamp, smooth } from './flight.js';
 import { steleInPlace, stoneInPlace, objectInPlace, loadStele, ArtifactViewer } from './artifact.js';
 import { verses, esvLink, esvNotice } from './verses.js';
+import { skyLight, ContactShade } from './light.js';
 import sites from './sites/index.js';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), stage = $('stage'), canvas = $('view');
@@ -15,8 +16,8 @@ renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = tr
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 0.05, 2e8);
 // morning sun: azimuth 100°, 38° high. It matches the light baked into the terrain.
 const az = 100 * D, al = 38 * D, sunDir = new THREE.Vector3(Math.sin(az) * Math.cos(al), Math.sin(al), -Math.cos(az) * Math.cos(al));
-const sun = new THREE.DirectionalLight(0xfff0d8, 3.4); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00004;
-scene.add(sun, sun.target, new THREE.HemisphereLight(0xc4d6ec, 0xa08060, 1.15));
+const sun = new THREE.DirectionalLight(0xffecd0, 3.75); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00004;
+scene.add(sun, sun.target); scene.environment = skyLight(renderer, sunDir); scene.environmentIntensity = 0.74; const shadeOver = new ContactShade(renderer), light = !params.has('plain');
 
 const setMode = m => { mode = m; stage.dataset.mode = m; canvas.classList.remove('drag'); };
 let mode = 'loading', W = 1, H = 1, dirty = true, globe, site = null, now = pose();
@@ -57,6 +58,7 @@ function show(s) { // put one world on screen: the bare globe or a site
 const within = f => site.model.walk ? Math.abs(along - f.s) < 3.4 : f.from.includes(standing ?? site.stands[0]);
 
 // ---------------------------------------------------------------- drawing
+function paint(p) { renderer.render(scene, camera); if (site && !p.inside && site.model.group.visible && light) shadeOver.draw(site.model.group, camera, p.dist, site.earth); }
 let shade = 0, shadowKey = '', arrived = 0, tock = 0; const v3 = new THREE.Vector3(), fwd = new THREE.Vector3();
 function draw(p, life = 0) {
   now = p; const e = site?.earth ?? globe, near = p.dist < 14000;
@@ -76,7 +78,9 @@ function draw(p, life = 0) {
     const key = near && `${site.id} ${size.toFixed(1)} ${sun.target.position.x.toFixed(1)} ${sun.target.position.z.toFixed(1)}`; if (key && key !== shadowKey) { shadowKey = key; renderer.shadowMap.needsUpdate = true; }
     if (near && site.era.movingShadows && ++tock % 2 === 0) renderer.shadowMap.needsUpdate = true;   // people and animals walk about
   }
-  renderer.render(scene, camera); camera.getWorldDirection(fwd);
+  camera.getWorldDirection(fwd); camera.updateMatrixWorld();
+  if (site) shadeOver.spare(mode === 'stand' || mode === 'moving' ? site.finds.filter(within).map(f => { const c = f.obj.getWorldPosition(new THREE.Vector3()), q = project(c); return q && { x: q.x / W, y: 1 - q.y / H, r: Math.min(0.5, (f.top + 0.16) * 1.7 / (2 * camera.position.distanceTo(c) * Math.tan(camera.fov * D / 2))) }; }).filter(Boolean).slice(0, 3) : []);
+  paint(p);
   if (site) for (const l of site.labels) {
     const d = Math.log(p.dist), o = mode === 'stand' ? 0 : smooth(Math.log(l.min), Math.log(l.min) + 0.18, d) * (1 - smooth(Math.log(l.max) - 0.18, Math.log(l.max), d)), q = project(l.p), on = o > 0.01 && q && q.x > W * 0.02 && q.x < W * 0.94 && q.y > 24 && q.y < H * 0.94;
     l.el.style.opacity = on ? o : 0; if (on) l.el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`;
@@ -230,7 +234,7 @@ function openArtifact(f = site?.finds.find(within)) {
   if (mode !== 'stand' || switching || !f) return; const o = f.obj, half = o.userData.size[1] / 2, c = project(o.getWorldPosition(new THREE.Vector3())); if (!c) return; found = f; describe(f);
   // how large the object looks from here, from its distance (a tilted object would mislead if measured on screen)
   const size = half * 2 * o.scale.x / (2 * camera.position.distanceTo(o.getWorldPosition(new THREE.Vector3())) * Math.tan(camera.fov * D / 2)), turned = camera.quaternion.clone().invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
-  o.visible = false; still = 4; for (const x of site.finds) x.el.hidden = true; renderer.render(scene, camera);       // the object leaves its place
+  o.visible = false; still = 4; for (const x of site.finds) x.el.hidden = true; paint(now);       // the object leaves its place
   setMode('artifact'); $('artifact').hidden = false; viewer ??= new ArtifactViewer($('object')); viewer.load(site.id + '/' + f.id, f); viewer.resize(W, H, devicePixelRatio); insets();
   viewer.start({ x: c.x / W, y: c.y / H, size, quat: turned }); for (const b of ['obj-sharp', 'obj-orig']) $(b).setAttribute('aria-pressed', false); $('obj-join').setAttribute('aria-pressed', true); $('object').focus({ preventScroll: true });
   $('obj-turn').hidden = !f.data.underside; $('obj-turn').setAttribute('aria-pressed', false); if (f.data.underside) setTimeout(() => { if (mode === 'artifact' && found === f && !viewer.goal.yaw && !viewer.goal.pitch) turnOver(true); }, calm ? 0 : 1900);
@@ -309,7 +313,7 @@ new ResizeObserver(() => { W = stage.clientWidth || 1; H = stage.clientHeight ||
 // ---------------------------------------------------------------- the loop
 let prev = performance.now();
 function tick(dt) {
-  if (mode === 'artifact') { if (still-- > 0) renderer.render(scene, camera); return; }   // the background is frozen while the object is examined
+  if (mode === 'artifact') { if (still-- > 0) paint(now); return; }   // the background is frozen while the object is examined
   if (jobs.length) work();
   life += dt; if (glide) return glide(performance.now());
   if (mode === 'hub') {
@@ -322,9 +326,9 @@ function tick(dt) {
 }
 function frame(n) { const dt = Math.min(0.1, (n - prev) / 1000); prev = n; try { tick(dt); } finally { requestAnimationFrame(frame); } }
 (async () => {
-  globe = await loadEarth({ renderer, onProgress: p => { $('bar').style.width = p * 100 + '%'; } }); show(null);
+  globe = await loadEarth({ renderer, onProgress: p => { $('bar').style.width = p * 100 + '%'; } }); show(null); shadeOver.warm(camera);
   const want = sites.find(s => s.id === params.get('site'));
   if (want) { hub.shift = 0; const s = await prepare(want, params.get('era')), at = Number(params.get('t')) || 0; enter(s, Math.min(at, s.T), !params.has('t')); if (params.has('t') && at >= s.T) { draw(flightPose(s.T), 0); caption(s.T); arrive(); } } else setMode('hub');
   pace.slice = 6; $('loading').classList.add('done'); requestAnimationFrame(n => { prev = n; frame(n); });
-  window.app = { get along() { return along; }, set stride(v) { stride = v; }, sites, prepare, go, enter, seek, home, openArtifact, closeArtifact, switchEra, toStand, toAbove, renderer, camera, hub, look, tick, flightPose, draw, get mode() { return mode; }, get t() { return t; }, get site() { return site; }, get viewer() { return viewer; } }; // for testing
+  window.app = { shadeOver, get along() { return along; }, set stride(v) { stride = v; }, sites, prepare, go, enter, seek, home, openArtifact, closeArtifact, switchEra, toStand, toAbove, renderer, camera, hub, look, tick, flightPose, draw, get mode() { return mode; }, get t() { return t; }, get site() { return site; }, get viewer() { return viewer; } }; // for testing
 })().catch(e => { console.error(e); fail('The page could not load. Please refresh it.'); });
