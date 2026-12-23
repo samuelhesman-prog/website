@@ -16,6 +16,7 @@
 //  - No human remains are shown in the tomb.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/BufferGeometryUtils';
+import { breathe } from '../../earth.js';
 
 // ---------------------------------------------------------------------------------------------
 // Every measurement that may need correcting.
@@ -280,13 +281,14 @@ function makePath(pts) {
 // ---------------------------------------------------------------------------------------------
 // Textures
 // ---------------------------------------------------------------------------------------------
-function field(size, octs, seed) { // repeating value noise, sum of [frequencyX, frequencyY, amplitude], about 0 +- 1
+async function field(size, octs, seed) { // repeating value noise, sum of [frequencyX, frequencyY, amplitude], about 0 +- 1
   const out = new Float32Array(size * size), r = rng(seed);
   for (const [fx, fy, amp] of octs) {
     const lat = new Float32Array(fx * fy); for (let i = 0; i < lat.length; i++) lat[i] = (r() * 2 - 1) * amp;
     const x0 = new Int32Array(size), x1 = new Int32Array(size), tx = new Float32Array(size), row = new Float32Array(fx), a = new Float32Array(size);
     for (let x = 0; x < size; x++) { const p = x * fx / size, i = Math.floor(p), t = p - i; x0[x] = i; x1[x] = (i + 1) % fx; tx[x] = t * t * (3 - 2 * t); }
     for (let y = 0; y < size; y++) {
+      if (y % 64 === 0) await breathe();
       const p = y * fy / size, i = Math.floor(p), t0 = p - i, t = t0 * t0 * (3 - 2 * t0), a0 = i * fx, a1 = ((i + 1) % fy) * fx;
       for (let k = 0; k < fx; k++) row[k] = lat[a0 + k] + (lat[a1 + k] - lat[a0 + k]) * t;
       for (let x = 0, o = y * size; x < size; x++, o++) out[o] += row[x0[x]] + (row[x1[x]] - row[x0[x]]) * tx[x];
@@ -306,9 +308,10 @@ function dataTexture(data, size, srgb) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
-function normalTexture(h, size, strength) {
+async function normalTexture(h, size, strength) {
   const d = new Uint8Array(size * size * 4);
   for (let y = 0, i = 0; y < size; y++) {
+    if (y % 64 === 0) await breathe();
     const up = ((y + 1) % size) * size, dn = ((y + size - 1) % size) * size, ro = y * size;
     for (let x = 0; x < size; x++, i += 4) {
       const nx = (h[ro + (x + size - 1) % size] - h[ro + (x + 1) % size]) * strength, ny = (h[dn + x] - h[up + x]) * strength, l = 127 / Math.sqrt(nx * nx + ny * ny + 1);
@@ -319,9 +322,9 @@ function normalTexture(h, size, strength) {
 }
 // colour(i) fills _rgb (0..1, sRGB-coded); returns the texture and its mean linear value so tints stay true
 const _rgb = [0, 0, 0];
-function colourTexture(size, colour) {
+async function colourTexture(size, colour) {
   const d = new Uint8Array(size * size * 4), sum = [0, 0, 0];
-  for (let i = 0, k = 0; i < size * size; i++, k += 4) { colour(i); for (let c = 0; c < 3; c++) { const v = clamp(_rgb[c]); d[k + c] = v * 255; if (!(i & 15)) sum[c] += Math.pow(v, 2.2); } d[k + 3] = 255; }
+  for (let i = 0, k = 0; i < size * size; i++, k += 4) { if (i % (size * 32) === 0) await breathe(); colour(i); for (let c = 0; c < 3; c++) { const v = clamp(_rgb[c]); d[k + c] = v * 255; if (!(i & 15)) sum[c] += Math.pow(v, 2.2); } d[k + 3] = 255; }
   return { map: dataTexture(d, size, true), mean: sum.map((s) => s / (size * size / 16)) };
 }
 function canvasTexture(cv, fill) { // transparent pixels get a leaf colour so edges do not go dark
@@ -487,27 +490,27 @@ function worldMaterial({ map, mean, normalMap }, scale, bump, extra = '') {
   };
   return m;
 }
-function makeMaterials() {
-  const M = {}, r = rng(4242), done = (h, n, c, k) => ({ ...c, normalMap: normalTexture(h, n, k) });
+async function makeMaterials() {
+  const M = {}, r = rng(4242), done = async (h, n, c, k) => ({ ...c, normalMap: await normalTexture(h, n, k) });
   let soil, mud, lime;
   { // soil: crumbs and gravel
-    const n = 1024, h = field(n, [[6, 6, 0.5], [17, 17, 0.35], [48, 48, 0.3], [130, 130, 0.28]], 7), tone = field(n, [[5, 5, 0.4], [16, 16, 0.3], [70, 70, 0.3], [256, 256, 0.3]], 8), gr = new Float32Array(n * n), gt = new Float32Array(n * n);
+    const n = 1024, h = await field(n, [[6, 6, 0.5], [17, 17, 0.35], [48, 48, 0.3], [130, 130, 0.28]], 7), tone = await field(n, [[5, 5, 0.4], [16, 16, 0.3], [70, 70, 0.3], [256, 256, 0.3]], 8), gr = new Float32Array(n * n), gt = new Float32Array(n * n);
     for (let i = 0; i < n * n; i++) h[i] *= 0.45;
-    for (let k = 0; k < 5200; k++) { const a = Math.pow(r(), 5) * 11 + 1.6, t = r() * 2 - 1, up = 0.25 + a * 0.10; splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.55, 1), r() * 6, (i, d) => { const v = Math.sqrt(1 - d * d); if (v > gr[i] * 0.8) { gr[i] = Math.max(gr[i], v); gt[i] = t; h[i] = Math.max(h[i], v * up); } }); }
-    soil = done(h, n, colourTexture(n, (i) => { const v = 0.62 + tone[i] * 0.10 + (gr[i] ? 0 : h[i] * 0.12), g = gr[i] > 0.15 ? 0.7 : 0, s = 0.66 + gt[i] * 0.16; _rgb[0] = mix(v, s, g); _rgb[1] = mix(v, s * 1.02, g); _rgb[2] = mix(v, s * 1.08, g); }), 1.7);
+    for (let k = 0; k < 5200; k++) { if (k % 300 === 0) await breathe(); const a = Math.pow(r(), 5) * 11 + 1.6, t = r() * 2 - 1, up = 0.25 + a * 0.10; splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.55, 1), r() * 6, (i, d) => { const v = Math.sqrt(1 - d * d); if (v > gr[i] * 0.8) { gr[i] = Math.max(gr[i], v); gt[i] = t; h[i] = Math.max(h[i], v * up); } }); }
+    soil = await done(h, n, await colourTexture(n, (i) => { const v = 0.62 + tone[i] * 0.10 + (gr[i] ? 0 : h[i] * 0.12), g = gr[i] > 0.15 ? 0.7 : 0, s = 0.66 + gt[i] * 0.16; _rgb[0] = mix(v, s, g); _rgb[1] = mix(v, s * 1.02, g); _rgb[2] = mix(v, s * 1.08, g); }), 1.7);
   }
   { // mudbrick: straw marks, small pits, cracks
-    const n = 512, h = field(n, [[5, 5, 0.4], [13, 13, 0.35], [37, 37, 0.3], [90, 90, 0.25], [200, 200, 0.16]], 15), tone = field(n, [[4, 4, 0.5], [11, 11, 0.35], [40, 40, 0.25]], 16), pit = new Float32Array(n * n);
-    for (let k = 0; k < 900; k++) { const a = Math.pow(r(), 3) * 5 + 1.1, dp = r.range(0.3, 0.9); splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.4, 1), r() * 6, (i, d) => { pit[i] = Math.max(pit[i], (1 - d * d) * dp); }); }
+    const n = 512, h = await field(n, [[5, 5, 0.4], [13, 13, 0.35], [37, 37, 0.3], [90, 90, 0.25], [200, 200, 0.16]], 15), tone = await field(n, [[4, 4, 0.5], [11, 11, 0.35], [40, 40, 0.25]], 16), pit = new Float32Array(n * n);
+    for (let k = 0; k < 900; k++) { if (k % 300 === 0) await breathe(); const a = Math.pow(r(), 3) * 5 + 1.1, dp = r.range(0.3, 0.9); splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.4, 1), r() * 6, (i, d) => { pit[i] = Math.max(pit[i], (1 - d * d) * dp); }); }
     for (let k = 0; k < 700; k++) splat(n, r() * n | 0, r() * n | 0, r.range(5, 13), 0.9, r() * 6, (i, d) => { pit[i] = Math.max(pit[i], (1 - d) * 0.6); }); // straw
     for (let i = 0; i < n * n; i++) h[i] -= pit[i] * 0.8;
-    mud = done(h, n, colourTexture(n, (i) => { const v = 0.64 + tone[i] * 0.09 + h[i] * 0.11 - pit[i] * 0.14; _rgb[0] = v; _rgb[1] = v * 0.99; _rgb[2] = v * 0.97; }), 2.0);
+    mud = await done(h, n, await colourTexture(n, (i) => { const v = 0.64 + tone[i] * 0.09 + h[i] * 0.11 - pit[i] * 0.14; _rgb[0] = v; _rgb[1] = v * 0.99; _rgb[2] = v * 0.97; }), 2.0);
   }
   { // limestone: solution pits, dark crust
-    const n = 512, h = field(n, [[4, 4, 0.5], [9, 9, 0.45], [22, 22, 0.35], [55, 55, 0.3], [140, 140, 0.2]], 5), tone = field(n, [[3, 3, 0.5], [8, 8, 0.4], [30, 30, 0.3], [200, 200, 0.2]], 6), pit = new Float32Array(n * n);
-    for (let k = 0; k < 900; k++) { const a = Math.pow(r(), 2.5) * 10 + 1.5, dp = r.range(0.4, 1); splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.4, 1), r() * 6, (i, d) => { pit[i] = Math.max(pit[i], (1 - d) * dp); }); }
+    const n = 512, h = await field(n, [[4, 4, 0.5], [9, 9, 0.45], [22, 22, 0.35], [55, 55, 0.3], [140, 140, 0.2]], 5), tone = await field(n, [[3, 3, 0.5], [8, 8, 0.4], [30, 30, 0.3], [200, 200, 0.2]], 6), pit = new Float32Array(n * n);
+    for (let k = 0; k < 900; k++) { if (k % 300 === 0) await breathe(); const a = Math.pow(r(), 2.5) * 10 + 1.5, dp = r.range(0.4, 1); splat(n, r() * n | 0, r() * n | 0, a, a * r.range(0.4, 1), r() * 6, (i, d) => { pit[i] = Math.max(pit[i], (1 - d) * dp); }); }
     for (let i = 0; i < n * n; i++) h[i] -= pit[i];
-    lime = done(h, n, colourTexture(n, (i) => { const k = smooth(0.45, 1.1, tone[i]) * 0.6, v = 0.74 + tone[i] * 0.09 + h[i] * 0.08 - pit[i] * 0.18; _rgb[0] = mix(v, 0.42, k); _rgb[1] = mix(v * 0.97, 0.39, k); _rgb[2] = mix(v * 0.92, 0.35, k); }), 2.0);
+    lime = await done(h, n, await colourTexture(n, (i) => { const k = smooth(0.45, 1.1, tone[i]) * 0.6, v = 0.74 + tone[i] * 0.09 + h[i] * 0.08 - pit[i] * 0.18; _rgb[0] = mix(v, 0.42, k); _rgb[1] = mix(v * 0.97, 0.39, k); _rgb[2] = mix(v * 0.92, 0.35, k); }), 2.0);
   }
   M.ground = worldMaterial(soil, 1.7, 0.95, `
     float away = length(vWP.xz) - ${D.clearRadius}.0; // ragged outer edge over the host's terrain
@@ -676,12 +679,13 @@ function makeLand(ground) {
 // ---------------------------------------------------------------------------------------------
 // The scene
 // ---------------------------------------------------------------------------------------------
-export function build({ ground }) {
+export async function build({ ground }) {
   const group = new THREE.Group(); group.name = 'jericho-today';
-  const M = makeMaterials(), R = D.clearRadius, SW = D.southWall, SR = D.storerooms, TB = D.tomb, NT = D.neolithicTower, L = makeLand(ground), H = L.height;
+  const M = await makeMaterials(), R = D.clearRadius, SW = D.southWall, SR = D.storerooms, TB = D.tomb, NT = D.neolithicTower, L = makeLand(ground), H = L.height;
   const facing = (x, z, tx, tz) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(tx - x, tz - z)); // +z of the find towards the visitor
   const bearing = (x, z, tx, tz) => (Math.atan2(tx - x, -(tz - z)) * 180 / Math.PI + 360) % 360;
 
+  await breathe();
   // ---- viewpoints and the places where the finds lie ----
   const g0 = L.store(-1.35, 0.1), g1 = L.store(2.4, 0.35);
   const spots = { // x, y, z = middle of the find's underside; w, h its size; sx, sz where the visitor stands; up = metres above the find the view is centred on
@@ -699,6 +703,7 @@ export function build({ ground }) {
   const lod = (x, z, k = 1) => { const d = dist(x, z) * k; return LODS[d < 5.4 ? 0 : d < 10 ? 1 : d < 22 ? 2 : 3]; };
   const inTomb = (x, z, m = 0) => Math.abs(x - TB.x) < TB.inside[0] / 2 + TB.wall + m && Math.abs(z - TB.z) < TB.inside[1] / 2 + TB.wall + m;
 
+  await breathe();
   // ---- ground: a coarse grid with finer patches let into it ----
   {
     const al = (v, s, up) => (up ? Math.ceil(v / s) : Math.floor(v / s)) * s, e = R + APRON + 2;
@@ -747,6 +752,7 @@ export function build({ ground }) {
     const m = new THREE.Mesh(g, M.ground); m.castShadow = m.receiveShadow = true; m.name = 'ground'; group.add(m);
   }
 
+  await breathe();
   // ---- stone walls ----
   const LIME = ['#c6b698', '#baa98a', '#cfc1a5', '#ac9c80', '#beac8e', '#a39274', '#d4c7ac'].map(lin), JOINT = lin('#7d6247');
   const stoneColour = (r) => jitter(r, r.pick(LIME), 0.13, 0.03);
@@ -784,6 +790,7 @@ export function build({ ground }) {
     stone(loose, r, flat(TB.x + 0.02, spots.scarab.y - 0.012, TB.z, 1.42), 0, 0, S, 5, { depth: 0.012, power: 8, back: 0.045, backShade: 0.75, edgeDark: 0.12, color: lin('#c3b092'), lump: 0.03, tilt: 0.01 });
   }
 
+  await breathe();
   // ---- edging stones and loose stones ----
   {
     const r = rng(500), put = (x, z, q) => { const [S0, K0] = lod(x, z, 1.4), S = Math.min(14, S0), K = Math.min(4, K0); blob(r, S, q); stone(loose, r, flat(x, H(x, z) - q * 0.15, z, r() * TAU, r.range(-0.15, 0.15)), 0, 0, S, K, { depth: q * r.range(0.7, 1.1), back: q * 0.5, power: r.range(2, 2.8), color: stoneColour(r), edge: PAL.soil, dark: 0.7, edgeDark: 0.45, facet: r() < 0.75, lump: 0.22 }); };
@@ -803,6 +810,7 @@ export function build({ ground }) {
     group.add(cob.mesh('cobbles', lump(2, 2, 2, 3, 2.6, 0.24), M.stone, true), peb.mesh('pebbles', lump(1, 1, 1, 5, 2.6, 0.3), M.stone, false));
   }
 
+  await breathe();
   // ---- bricks ----
   const bricks = [new Instances(), new Instances(), new Instances(), new Instances()], BR = D.brick;
   const brick = (x, y, z, ...rest) => { const d = Math.min(...hotspots.map((h) => Math.hypot(h.position.x - x, h.position.z - z))); bricks[d < 2.3 ? Math.floor(x * 7.3 + z * 3.1 + y * 5) & 1 : d < 5.5 ? 2 : 3].add(x, y, z, ...rest); };
@@ -882,6 +890,7 @@ export function build({ ground }) {
     [['bricks a', 6, 2, 4, 8, 16, 0.085], ['bricks b', 6, 2, 4, 9, 13, 0.10], ['bricks mid', 4, 2, 2, 10, 14, 0.08], ['bricks far', 2, 1, 2, 12, 9, 0.05]].forEach(([name, ...k], i) => { if (bricks[i].count) group.add(bricks[i].mesh(name, lump(...k), M.brick, true)); });
   }
 
+  await breathe();
   // ---- modern things: posts and ropes, signs, shelter, spring house, cable car ----
   const box = new Boxes(), lines = [], rust = lin('#7c4a2c'), steel = lin('#8f9496'), dim = lin('#4d4a45');
   const rope = (a, b) => { let p = a; for (let i = 1; i <= 6; i++) { const t = i / 6, q = [mix(a[0], b[0], t), mix(a[1], b[1], t) - 0.48 * t * (1 - t), mix(a[2], b[2], t)]; lines.push(...p, ...q); p = q; } };
@@ -929,6 +938,7 @@ export function build({ ground }) {
   const cabins = new Instances(), groups = 4; for (let i = 0; i < groups * 6; i++) cabins.add(0, 0, 0, 1, 1, 1, 0, 0, 0, [1, 1, 1]);
   const cabinMesh = (() => { const b = new Boxes(), c = lin('#b3231f'), k = lin('#23282c'); b.box(0, -3.6, 0, 1.7, 0.75, 1.7, c); b.box(0, -2.9, 0, 1.62, 0.8, 1.62, k); b.box(0, -2.4, 0, 1.75, 0.22, 1.75, c); b.box(0, -1.2, 0, 0.09, 2.4, 0.09, dim); return cabins.mesh('cabins', b.geometry(), M.plain, false); })(); cabinMesh.frustumCulled = false; group.add(cabinMesh);
 
+  await breathe();
   // ---- roads ----
   {
     const b = new Builder(), tar = lin('#77716a'), kerb = lin('#bdb3a0'), y0 = (x, z) => { const d = Math.hypot(x, z); return d < R + 6 ? H(x, z) + 0.09 + 0.24 * smooth(R - 8, R + 2, d) : ground(x, z) + 0.33; };
@@ -939,6 +949,7 @@ export function build({ ground }) {
     const m = new THREE.Mesh(b.geometry(), M.road); m.receiveShadow = true; m.name = 'roads'; group.add(m);
   }
 
+  await breathe();
   // ---- houses, palms, trees ----
   const onRoad = (x, z, m) => segDist(x, z, L.road) < m || segDist(x, z, L.road2) < m, slope = (x, z) => Math.hypot(ground(x + 12, z) - ground(x - 12, z), ground(x, z + 12) - ground(x, z - 12)) / 24;
   const homes = [], at = (x, z) => (Math.hypot(x, z) < R + 4 ? H(x, z) : ground(x, z));
