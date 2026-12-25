@@ -15,7 +15,7 @@
 body{background:#0b0c0e;color:#f4f4f2;font:400 17px/1.45 Archivo,sans-serif}
 #screen{position:fixed;inset:0;background:#0b0c0e}#screen div{position:absolute;inset:0;background-size:cover;background-position:50%;opacity:0;transition:opacity .55s}#screen div.on{opacity:1}
 #screen::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0b0c0eee 0,#0b0c0e99 38%,#0b0c0e00 70%),linear-gradient(0deg,#0b0c0e 6%,#0b0c0e00 52%)}
-#screen .evidence{background-position:60% 40%}#screen .romans,#romans{background-image:radial-gradient(circle at 78% 95%,#ff9a3c,#c23a12 32%,#4a1208 62%,#160605)!important}
+#screen .evidence{background-position:60% 40%}#screen .romans,#card-romans{background-image:radial-gradient(circle at 78% 95%,#ff9a3c,#c23a12 32%,#4a1208 62%,#160605)!important}
 .ui{position:relative;min-height:100vh;display:flex;flex-direction:column;padding:26px 36px 20px}
 header{display:flex;gap:22px;align-items:baseline}header a{text-decoration:none;color:#c9cac7}header b{font-weight:700;font-stretch:115%;font-size:20px}
 #now{margin:auto 0 30px;max-width:720px;min-height:250px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start}
@@ -49,7 +49,7 @@ const CARDS = [
  {id:'variant', t:'Variant hunt', d:'Weigh the manuscripts and choose a reading.', soon:1, g:'𝔓⁴⁶', l:'el', img:'backroom/img/variant.webp'},
  {id:'handouts', t:'Handouts and slides', d:'Class files to download.', soon:1, g:'¶', img:'backroom/img/scroll.webp'},
 ];
-const el = (c, inner, cls='') => c.href ? `<a class="card ${cls}" id="${c.id}" href="${c.href}">${inner}</a>` : `<div class="card soon ${cls}" id="${c.id}">${inner}</div>`;
+const el = (c, inner, cls='') => c.href ? `<a class="card ${cls}" id="card-${c.id}" href="${c.href}">${inner}</a>` : `<div class="card soon ${cls}" id="card-${c.id}">${inner}</div>`;
 const gl = c => `<span class="glyph" lang="${c.l||'en'}" aria-hidden="true">${c.g}</span>`;
 
 const big={evidence:'backroom/img/globe.webp'};screen_=document.getElementById('screen');
