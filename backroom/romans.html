@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Romans 12:20 practice · Sam Hesman</title>
+<meta name="description" content="Greek flashcards and a parsing drill on Romans 12:20.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&amp;family=Gentium+Book+Plus&amp;family=Archivo:wdth,wght@75..125,400..800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="wrap"><header><a href="../back-room.html#romans">← The back room</a></header>
+<h1>Romans 12:20</h1><p class="lead">Ten words, four forms, zero burning coals.</p>
+<div class="opts" role="tablist" aria-label="Practice mode"><button type="button" class="tab" role="tab" id="tab-cards" aria-controls="panel-cards" aria-selected="true">Flashcards</button><button type="button" class="tab" role="tab" id="tab-parse" aria-controls="panel-parse" aria-selected="false">Parsing drill</button></div>
+<div id="panel-cards" role="tabpanel" aria-labelledby="tab-cards"><div class="play"><div>
+<button type="button" id="card" aria-label="Turn the card over" style="border-radius:20px;color:#0b0c0e;padding:24px"><span id="card-front"><span id="c-g" class="el" lang="grc" style="display:block;font-size:76px;line-height:1.2"></span><span>Tap for the meaning</span></span><span id="card-back" hidden><span id="c-gloss" style="display:block;font-weight:750;font-size:42px;line-height:1.15"></span><span id="c-full" class="el" lang="grc" style="display:block;font-size:26px;margin-top:8px"></span><span id="c-note" style="display:block;margin-top:8px"></span></span></button>
+<div class="row"><button type="button" class="ghost" id="again">Show me again</button><button type="button" class="main" id="known">I know it</button></div></div>
+<div class="side"><h2><span id="known-count">0</span> of <span class="deck-size">10</span> known</h2><div class="bar"><i id="bar"></i></div><p class="count">Card <span id="pos">1</span> of <span class="deck-size">10</span>. Your place is saved on this device.</p><div class="row"><button type="button" class="ghost" id="reset">Start over</button></div></div></div></div>
+<div id="panel-parse" role="tabpanel" aria-labelledby="tab-parse" hidden><div class="play"><div class="sheet"><p style="margin:0">Question <span id="qnum">1</span> of <span id="qtotal">4</span> · score <span id="score">0</span></p><p id="q-form" class="form el" lang="grc"></p><p style="margin:8px 0 0">from <span id="q-lex" class="el" lang="grc"></span></p></div>
+<div><div id="opts" style="display:grid;gap:8px"></div><div id="answered" hidden><p id="verdict" role="status" style="font-weight:700"></p><button type="button" class="main" id="next">Next form</button></div></div></div></div>
+</div>
+<script src="../js/backroom.js"></script>
+</body>
+</html>
