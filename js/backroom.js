@@ -1,4 +1,4 @@
-/* The back room: flashcards and a parsing drill for Romans 12:20.
+/* Back room, Romans 12:20 page (backroom/romans.html): flashcards and a parsing drill for Romans 12:20.
    To add a card, add a line to DECK. To add a drill question, add a line to DRILL
    ("ok" is the number of the right answer, counting from 0). */
 (function () {
@@ -85,11 +85,4 @@
     picked = null; drawQ();
   });
   drawQ();
-
-  /* Class codes come later; for now, be honest about it. */
-  $('code-form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var v = $('code').value.trim();
-    $('code-msg').textContent = v ? 'Class codes aren’t switched on yet. For now, everyone practises Romans 12:20.' : '';
-  });
 })();

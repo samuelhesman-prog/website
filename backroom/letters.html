@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alphabet flashcards · Sam Hesman</title>
+<meta name="description" content="Flashcards for the Hebrew and Greek letters and their sounds.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&amp;family=Gentium+Book+Plus&amp;family=Archivo:wdth,wght@75..125,400..800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="wrap"><header><a id="home" href="#">← The back room</a></header><h1 id="ttl"></h1><p class="lead" id="lead"></p>
+<div class="opts" id="opts" role="group" aria-label="Order of the cards"></div>
+<div class="play"><div><button id="card" type="button"><span class="in"><span class="face front"><span class="big" id="big"></span><span class="tap">Tap for the sound</span></span><span class="face back" id="back"></span></span></button>
+<div class="row"><button class="ghost" id="again" type="button">Show me again</button><button class="main" id="got" type="button">I know it</button></div><p class="count" id="count" role="status"></p></div>
+<div class="side"><h2>All the letters</h2><div id="chart"></div></div></div></div>
+
+<script src="game.js"></script><script src="letters.js"></script>
+</body>
+</html>
