@@ -1,10 +1,10 @@
-// VERBS comes from verbs.js. Each time a verb comes round again, the next of its three forms is shown.
+// VERBS comes from verbs.js. Each time a verb comes round again, the next of its forms is shown.
 let seen=keep.get('parsing.seen')||{};
 const V=VERBS.map(([lem,gloss,n,forms],i)=>({n:i+1,lem,gloss,times:n,forms,get now(){return forms[(seen[lem]||0)%forms.length]}}));
 const F={Tense:['present','imperfect','future','aorist','perfect','pluperfect'],Voice:['active','middle','passive'],Mood:['indicative','subjunctive','optative','imperative','infinitive','participle'],Person:['1st','2nd','3rd'],Case:['nominative','genitive','dative','accusative','vocative'],Gender:['masculine','feminine','neuter'],Number:['singular','plural']};
 const $=i=>document.getElementById(i);let mode='order',queue=[],pick={},checked=false,done=0,right=0;
 const need=()=>pick.Mood==='participle'?['Tense','Voice','Mood','Case','Gender','Number']:pick.Mood==='infinitive'?['Tense','Voice','Mood']:['Tense','Voice','Mood','Person','Number'];
-function deal(m,from){mode=m;const a=range(0,V.length),h=V.findIndex(v=>v.n>50);let q=m==='back'?[...a.slice(h),...a.slice(0,h)]:m==='mix'?shuffle(a):a;
+function deal(m,from){mode=m;const a=range(0,V.length);let q=m==='mix'?shuffle(a):a;
  if(m==='from'){const s=V.findIndex(v=>v.n>=from),k=s<0?V.length-1:s;q=[...a.slice(k),...a.slice(0,k)]}queue=q;done=right=0;next()}
 function next(){pick={};checked=false;$('say').textContent='';$('check').textContent='Check';$('skip').hidden=false;
  document.querySelectorAll('#opts [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===mode));$('bar').style.width=100*done/V.length+'%';
@@ -23,5 +23,5 @@ $('check').onclick=()=>{if(checked){next();return}const miss=need().filter(f=>!p
  $('skip').hidden=true;$('check').textContent='Next verb';$('bar').style.width=100*done/V.length+'%'};
 $('skip').onclick=()=>{queue.push(queue.shift());next()};
 $('opts').onclick=e=>{const k=e.target.dataset.k;if(k){$('work').hidden=false;V.forEach(v=>delete v.missed);deal(k)}};
-$('from').onchange=e=>deal('from',Math.min(100,Math.max(1,+e.target.value||1)));
+$('from').onchange=e=>deal('from',Math.min(V.length,Math.max(1,+e.target.value||1)));
 const last=keep.get('parsing');last>1?deal('from',last):deal('order');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Parsing Challenge · Sam Hesman</title>
-<meta name="description" content="Parse the 100 most common verbs in the Greek New Testament.">
+<meta name="description" content="Parse the 250 most common verbs in the Greek New Testament.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b0c0e">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
@@ -13,11 +13,11 @@
 <link rel="stylesheet" href="game.css">
 </head>
 <body>
-<div class="wrap"><header><a id="home" href="../back-room.html#parsing">← The back room</a></header><h1>Parsing Challenge</h1><p class="lead">The 100 most common verbs in the New Testament, most frequent first, in real verses. Choose where to begin. Your place is saved on this device.</p>
-<div class="opts" id="opts" role="group" aria-label="Where to begin"><button type="button" data-k="order">1 to 100</button><button type="button" data-k="back">Back 50 first</button><button type="button" data-k="mix">Shuffle</button><label>Start at verb <input id="from" type="number" min="1" max="100" value="1" inputmode="numeric"></label></div>
+<div class="wrap"><header><a id="home" href="../back-room.html#parsing">← The back room</a></header><h1>Parsing Challenge</h1><p class="lead">The 250 most common verbs in the New Testament, most frequent first, in real verses. Choose where to begin. Your place is saved on this device.</p>
+<div class="opts" id="opts" role="group" aria-label="Where to begin"><button type="button" data-k="order">1 to 250</button><button type="button" data-k="mix">Shuffle</button><label>Start at verb <input id="from" type="number" min="1" max="250" value="1" inputmode="numeric"></label></div>
 <div class="play"><div class="sheet"><p id="num" style="margin:0"></p><p class="form el" id="form" lang="grc"></p><p class="verse el" id="verse" lang="grc"></p><p id="lex" style="margin:8px 0 0"></p><div class="bar" style="margin-top:20px"><i id="bar"></i></div></div>
 <div id="work"><div id="picks"></div><p id="say" role="status"></p><div class="row" style="margin:0"><button class="ghost" type="button" id="skip">Skip</button><button class="main" type="button" id="check">Check</button></div></div></div>
-<p class="fine" style="margin-top:28px">Counts and parsing from <a href="https://github.com/morphgnt/sblgnt">MorphGNT</a> (J. K. Tauber, ed., <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), adapted: three forms chosen for each verb, and δεῖ and δέομαι counted apart from δέω. Greek text: <a href="https://sblgnt.com">SBL Greek New Testament</a>. ὁράω includes εἶδον, and λέγω includes εἶπον.</p></div>
+<p class="fine" style="margin-top:28px">Counts and parsing from <a href="https://github.com/morphgnt/sblgnt">MorphGNT</a> (J. K. Tauber, ed., <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), adapted: up to three forms chosen for each verb, and δεῖ and δέομαι counted apart from δέω. Greek text: <a href="https://sblgnt.com">SBL Greek New Testament</a>. ὁράω includes εἶδον, and λέγω includes εἶπον.</p></div>
 
 <script src="game.js"></script><script src="verbs.js"></script><script src="parsing.js"></script>
 </body>

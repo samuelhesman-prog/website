@@ -22,7 +22,7 @@ It is a plain static site (HTML, CSS and a little JavaScript, no build step), ma
 - `js/site.js`: Fun mode, the scribe easter egg, drifting shelves, Work filters, tap-a-word verse.
 - `data/books.js`: the bookshelf list. Add a book by copying an entry and dropping its cover in `images/books/`.
 - `js/backroom.js`: flashcard deck and parsing-drill questions for Romans 12:20.
-- `backroom/verbs.js`: the 100 verbs. Parsing from MorphGNT, CC BY-SA 3.0; keep the credit on the page.
+- `backroom/verbs.js`: the 250 verbs, built by tools/build_verbs.py in the Bible Animations project. Parsing from MorphGNT, CC BY-SA 3.0; keep the credit on the page.
 - `images/`: photos, book covers, journal covers and logos.
 
 ## Still to fill in
